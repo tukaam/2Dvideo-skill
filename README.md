@@ -105,6 +105,19 @@ createv-skill/
 The skill includes a QA gate (`references/qa-checklist.md`). A rendered output is only "done" when:
 MP4 exists · 1080×1920 · 30 fps · 35–40 s · both languages on screen · locked character designs · hook in first 3 s · loop matches frame 0 · deterministic render.
 
+## Publish to GitHub
+
+This folder is already a git repo with the first commit made. To publish:
+
+```bash
+# option A: GitHub CLI
+gh repo create createv-skill --public --source=. --remote=origin --push
+
+# option B: manual (create the empty repo on github.com first, then)
+git remote add origin https://github.com/<your-user>/createv-skill.git
+git push -u origin main
+```
+
 ## License
 
 MIT — see `LICENSE`. The four upstream skill families keep their own licenses; this repo only references and orchestrates them.

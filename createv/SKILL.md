@@ -35,6 +35,17 @@ If no topic is given, ask exactly one question: *"What topic or quote should the
 
 > When a family has several sibling skills, load the most specific one for the sub-task (e.g. `remotion-captions` when animating subtitles). Never skip a family — each contributes a gate.
 
+### Exact skill IDs to load (already installed in this system)
+
+| Phase | Load these skills (by id) |
+|---|---|
+| Spec / discipline / QA | `absolute-work` (or `absolute-spec`), `absolute-ui`, `absolute-audit` |
+| Hooks + script | `viral-short-form`, `viral-hooks`, `viral-captions-and-ctas`, `viral-youtube-shorts` |
+| Treatment + scene sheet | `video-director` |
+| Remotion build + render | `remotion-best-practices`, `remotion-create`, `remotion-markup`, `remotion-captions`, `remotion-render` |
+
+Load them with the `skill` tool as you reach each phase. The `video-director` and `remotion-*` skills may also expose `references/` and `scripts/` you can read, and `remotion-best-practices` routes to the rest of the Remotion family.
+
 ---
 
 ## Locked cast & voice bible (paste verbatim into prompts)
