@@ -1,6 +1,6 @@
 # /createv — Topic → 2D Anime Short (English subtitles · language-aware voiceover)
 
-`/createv` is an agent skill that turns a single quoted topic or quote into a finished **vertical 9:16 anime-style short** for YouTube Shorts, Instagram Reels and TikTok — **bilingual in English + Hindi/Hinglish** — featuring the recurring cast **Aryan & Meera**.
+`/createv` is an agent skill that turns a single quoted topic or quote into a finished **vertical 9:16 anime-style short** for YouTube Shorts, Instagram Reels and TikTok — **English subtitles on screen, voiceover in the language you ask for (English by default)** — featuring the recurring cast **Aryan & Meera**.
 
 It orchestrates four open-source skill families end-to-end:
 
