@@ -31,6 +31,19 @@ For each micro-scene: timestamp & duration; VO/audio sync + SFX; camera & motion
 - 10 scenes at 3/4 s ≈ 37–40 s ≈ 1110–1200 frames.
 - Keep every scene 2.5–4 s. No beat longer than 5 s.
 
+## Audio stage (EN + HI tracks)
+
+The scaffolder produces two full-length voice tracks and muxes them:
+
+1. `synth_sapi.ps1` — Windows SAPI TTS. Aryan = David (male), Meera = Zira (female). English lines read verbatim; Hindi lines are read as Hinglish transliteration (works with English-only voices).
+2. `mix_audio.py` — numpy + ffmpeg. Places each line at its scene start, adds a lo-fi music bed + SFX, normalises to −1 dBFS, writes `en_track.wav` / `hi_track.wav`.
+3. `createv.mjs` muxes the silent render into three outputs:
+   - `out/video.mp4` — English audio (main)
+   - `out/video_hi.mp4` — Hindi audio
+   - `out/video_dual_audio.mkv` — both tracks, tagged `language=eng` / `language=hin`
+
+Requirements: `ffmpeg` on PATH (or Remotion's bundled ffmpeg), Python 3 + `numpy`, and Windows SAPI voices (built into Windows). Without these, the video falls back to silent and a warning is printed.
+
 ## Render commands
 
 ```bash
@@ -38,9 +51,14 @@ For each micro-scene: timestamp & duration; VO/audio sync + SFX; camera & motion
 npx remotion still src/index.tsx MyComposition out/still.png --frame=45
 
 # draft (fast)
-npx remotion render src/index.tsx MyComposition out/draft.mp4 --frames=0-90
+npx remotion render src/index.tsx MyComposition out/video_silent.mp4 --frames=0-90
+ffmpeg -i out/video_silent.mp4 -i audio/en_track.wav -map 0:v -map 1:a -c:v copy -c:a aac -shortest out/video.mp4
 
-# master
-npx remotion render src/index.tsx MyComposition out/video.mp4 \
+# master (silent) then mux
+npx remotion render src/index.tsx MyComposition out/video_silent.mp4 \
   --image-format jpeg --codec h264 --crf 18 --overwrite
+ffmpeg -i out/video_silent.mp4 -i audio/en_track.wav -i audio/hi_track.wav \
+  -map 0:v -map 1:a -map 2:a -c:v copy -c:a aac \
+  -metadata:s:a:0 language=eng -metadata:s:a:1 language=hin \
+  -shortest out/video_dual_audio.mkv
 ```

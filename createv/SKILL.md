@@ -106,7 +106,13 @@ Use **remotion-best-practices**, **remotion-create**, **remotion-markup**, **rem
 - Anime VFX: manga speed-lines, vignette glow, film grain, whip-pans/flash cuts.
 - Seamless loop: final 15 frames match frame 0.
 
-The scaffold already exists in `template/`. **Fastest path: run the scaffolder**:
+**Audio is built automatically.** The scaffolder:
+- synthesizes an **English voiceover** (Windows SAPI — David for Aryan, Zira for Meera),
+- synthesizes a **Hindi/Hinglish voiceover** track (Hinglish transliteration so installed English voices can speak it),
+- mixes both over a soft lo-fi music bed + scene SFX,
+- renders the pictures, then muxes to **`video.mp4`** (English audio), **`video_hi.mp4`** (Hindi audio) and **`video_dual_audio.mkv`** (two tagged audio tracks: `eng` + `hin`).
+
+The scaffold exists in `template/`. **Fastest path: run the scaffolder**:
 
 ```bash
 node scripts/createv.mjs "<TOPIC>" --out ./out/<slug> --render
@@ -129,6 +135,8 @@ Run the QA checklist (see `references/qa-checklist.md`):
 - [ ] Aryan & Meera match the locked design in every scene they appear.
 - [ ] First 3 seconds are a scroll-stopping hook; last frames loop to frame 0.
 - [ ] No black/blank frames, no overflowing text, captions inside safe area.
+- [ ] **Audio is present and non-silent** (`volumedetect` mean > -40 dB).
+- [ ] **`video_dual_audio.mkv` has two audio streams** tagged `eng` and `hin`.
 - [ ] Render is deterministic (re-run a still at the same frame → identical).
 Render a still for the look proof, then the master MP4. If a check fails, fix the cause and re-render — never suppress.
 
@@ -144,7 +152,8 @@ Output a folder containing: `video.mp4`, `script.md`, `scene-sheet.md`, `timelin
 3. **Section 3 — Hindi/Hinglish VO script**.
 4. **Section 4 — Scene-by-scene 2D anime prompt sheet** (10–12 scenes).
 5. **Section 5 — Shorts tags & hashtags** (EN + HI).
-6. **The rendered vertical MP4** at `out/<slug>/video.mp4`.
+6. **The rendered vertical MP4** at `out/<slug>/video.mp4` (with English audio).
+7. **Dual-audio deliverables**: `out/<slug>/video_hi.mp4` (Hindi audio) and `out/<slug>/video_dual_audio.mkv` (both `eng` + `hin` audio tracks in one file).
 
 ---
 

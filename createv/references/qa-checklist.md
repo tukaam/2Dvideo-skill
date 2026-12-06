@@ -23,6 +23,13 @@ Run after the master render. Report only what you measured or opened.
 - [ ] No distorted limbs / broken lineart.
 - [ ] Grain and vignette do not crush legibility.
 
+## Audio
+- [ ] `video.mp4` has an audio stream (not silent).
+- [ ] `video_hi.mp4` has an audio stream (Hindi track).
+- [ ] `video_dual_audio.mkv` has **two** audio streams tagged `eng` and `hin`.
+- [ ] `ffmpeg -i <track> -af volumedetect -f null -` shows `mean_volume` above ≈ -40 dB.
+- [ ] VO is framed to scene start times; music bed does not drown the voice.
+
 ## Determinism
 - [ ] Re-render a still at the same frame → identical pixels.
 - [ ] Re-run render produces the same duration.

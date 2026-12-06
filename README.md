@@ -28,7 +28,8 @@ You get:
 3. **Section 3 — Hindi/Hinglish VO script**
 4. **Section 4 — Scene-by-scene 2D anime prompt sheet** (10–12 scenes)
 5. **Section 5 — Shorts tags & hashtags** (EN + HI)
-6. **A rendered `video.mp4`** — 1080×1920, 30 fps, ~40 s, H.264, bilingual captions, seamless loop
+6. **A rendered `video.mp4`** — 1080×1920, 30 fps, ~40 s, H.264, bilingual captions, seamless loop, **with English voiceover + lo-fi music + SFX**
+7. **Dual-audio deliverables** — `video_hi.mp4` (Hindi/Hinglish voiceover) and `video_dual_audio.mkv` with **two selectable audio tracks** tagged `eng` and `hin`
 
 ## CLI (works standalone)
 
@@ -99,6 +100,17 @@ createv-skill/
 - Node.js ≥ 18
 - Internet on first render (Remotion downloads its Chrome Headless Shell ~130 MB)
 - Approved `esbuild` postinstall (if npm blocks it: `node node_modules/esbuild/install.js`)
+- **Audio**: `ffmpeg` on PATH (or Remotion's bundled ffmpeg), Python 3 + `numpy`, and Windows SAPI voices (built into Windows 10/11). On non-Windows or without these, the render falls back to a music-only/silent track and warns.
+
+## Dual-language audio
+
+The English track uses SAPI **David** (Aryan) and **Zira** (Meera). Because most Windows installs ship only English voices, the Hindi track reads **Hinglish transliteration** so it stays intelligible. Both tracks get a lo-fi music bed + scene SFX, then the silent render is muxed into three files:
+
+```
+out/video.mp4            → English audio (main)
+out/video_hi.mp4         → Hindi audio
+out/video_dual_audio.mkv → both audio tracks (eng + hin)
+```
 
 ## Verification
 
