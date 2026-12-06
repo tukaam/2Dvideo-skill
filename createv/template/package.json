@@ -1,0 +1,24 @@
+{
+  "name": "my-2d-channel",
+  "version": "1.0.0",
+  "description": "End-to-end 2D video creation platform for YT Shorts / Instagram Reels — bilingual English/Hindi anime-style videos",
+  "private": true,
+  "scripts": {
+    "start": "remotion studio src/index.tsx",
+    "preview": "remotion preview src/index.tsx",
+    "render": "remotion render src/index.tsx MyComposition out/video-01-intro.mp4",
+    "render:full": "remotion render src/index.tsx MyComposition out/video-01-intro.mp4 --image-format jpeg --codec h264 --crf 18",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@remotion/cli": "^4.0.0",
+    "react": "18.2.0",
+    "react-dom": "18.2.0",
+    "remotion": "^4.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "18.2.0",
+    "@types/react-dom": "18.2.0",
+    "typescript": "5.4.5"
+  }
+}

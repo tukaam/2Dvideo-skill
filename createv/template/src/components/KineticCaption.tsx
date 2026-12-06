@@ -1,0 +1,166 @@
+import React from "react";
+import { useCurrentFrame } from "remotion";
+
+/**
+ * KineticCaption — word-by-word animated bilingual captions (English + Hindi).
+ * Meera = white + pastel yellow/coral highlights; Aryan = white + mint-cyan highlights.
+ * Positioned center-lower zone (avoids YouTube Shorts bottom UI + right icons).
+ *
+ * Robust implementation: per-word progress is computed with clamped math
+ * (no risky interpolate() input ranges that could throw).
+ */
+interface BilingualCaptionProps {
+  /** English line */
+  textEn: string;
+  /** Hindi line */
+  textHi: string;
+  /** Speaker for color coding */
+  speaker: "ARYAN" | "MEERA";
+  /** Global start frame of this scene's caption */
+  startFrame: number;
+  /** Duration in frames */
+  duration: number;
+  /** Key words to pop highlight */
+  highlightWords?: string[];
+}
+
+interface WordSpanProps {
+  word: string;
+  /** 0..1 progress of this word's reveal */
+  progress: number;
+  color: string;
+  highlightColor: string;
+  highlight: boolean;
+  fontSize: number;
+  fontWeight: number;
+}
+
+const WordSpan: React.FC<WordSpanProps> = ({
+  word,
+  progress,
+  color,
+  highlightColor,
+  highlight,
+  fontSize,
+  fontWeight,
+}) => {
+  // PUNCHY pop: scale from 1.4 -> 1.0 as it reveals
+  const scale = 0.6 + 0.4 * progress;
+  const opacity = progress;
+  const translateY = (1 - progress) * 30;
+
+  return (
+    <span
+      style={{
+        display: "inline-block",
+        color: highlight ? highlightColor : color,
+        fontWeight: highlight ? 900 : fontWeight,
+        fontSize,
+        lineHeight: 1.25,
+        opacity,
+        transform: `translateY(${translateY}px) scale(${scale})`,
+        textShadow: "0 3px 8px rgba(0,0,0,0.65)",
+        whiteSpace: "pre",
+      }}
+    >
+      {word}
+      {"\u00A0"}
+    </span>
+  );
+};
+
+export const KineticCaption: React.FC<BilingualCaptionProps> = ({
+  textEn,
+  textHi,
+  speaker,
+  startFrame,
+  duration,
+  highlightWords = [],
+}) => {
+  const frame = useCurrentFrame();
+
+  const baseColor = "#ffffff";
+  const highlightColor = speaker === "ARYAN" ? "#3dfff0" : "#ffd27a";
+
+  const enWords = textEn.split(" ").filter(Boolean);
+  const hiWords = textHi.split(" ").filter(Boolean);
+
+  const renderLine = (
+    words: string[],
+    wordsPerFrame: number,
+    fontSize: number,
+    fontWeight: number,
+    lineTop: number
+  ) => {
+    return words.map((word, i) => {
+      const wordStart = startFrame + Math.floor(i * wordsPerFrame);
+      const now = frame - wordStart;
+      // progress: 0 before word start, ramp to 1 over 6 frames, then hold
+      const p = Math.min(1, Math.max(0, now / 6));
+      const isKey = highlightWords.some(
+        (h) => h.length > 0 && word.toLowerCase().includes(h.toLowerCase())
+      );
+      return (
+        <WordSpan
+          key={`${lineTop}-${i}`}
+          word={word}
+          progress={p}
+          color={baseColor}
+          highlightColor={highlightColor}
+          highlight={isKey}
+          fontSize={fontSize}
+          fontWeight={fontWeight}
+        />
+      );
+    });
+  };
+
+  const enPerFrame = Math.max(1, Math.floor(duration / Math.max(enWords.length, 1)));
+  const hiPerFrame = Math.max(1, Math.floor(duration / Math.max(hiWords.length, 1)));
+
+  // Only render during this scene's window
+  if (frame < startFrame || frame >= startFrame + duration + 30) {
+    return null;
+  }
+
+  return (
+    <div
+      style={{
+        position: "absolute",
+        bottom: "17%",
+        left: "6%",
+        right: "6%",
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: 14,
+        zIndex: 100,
+        pointerEvents: "none",
+      }}
+    >
+      {/* English line */}
+      <div
+        style={{
+          display: "flex",
+          flexWrap: "wrap",
+          justifyContent: "center",
+          gap: 2,
+        }}
+      >
+        {renderLine(enWords, enPerFrame, 52, 800, 0)}
+      </div>
+      {/* Hindi line (slightly smaller) */}
+      <div
+        style={{
+          display: "flex",
+          flexWrap: "wrap",
+          justifyContent: "center",
+          gap: 2,
+        }}
+      >
+        {renderLine(hiWords, hiPerFrame, 42, 700, 1)}
+      </div>
+    </div>
+  );
+};

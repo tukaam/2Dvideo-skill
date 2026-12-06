@@ -1,0 +1,438 @@
+#!/usr/bin/env node
+/**
+ * createv.mjs — /createv scaffolder
+ *
+ * Usage:
+ *   node scripts/createv.mjs "<TOPIC>" [--out <dir>] [--render] [--still]
+ *                                         [--frames <n>] [--fps 30]
+ *                                         [--width 1080] [--height 1920]
+ *
+ * What it does (deterministic, no network for content):
+ *   1. Parses the topic into TOPIC (wasteful habit) + SMART ALTERNATIVE.
+ *   2. Writes content/script.md  (bilingual EN+HI, Aryan & Meera banter).
+ *   3. Writes content/scene-sheet.md (10 micro-scenes, 35-40s).
+ *   4. Writes content/timeline.json + content/tasks.json.
+ *   5. Scaffolds a complete Remotion project from ./template into <out>/.
+ *   6. Generates src/scenesConfig.ts with the bilingual captions.
+ *   7. Optionally renders a still and/or the MP4.
+ *
+ * If run inside an existing node project (node_modules/remotion found by
+ * walking up), it reuses those modules; otherwise it runs `npm install`.
+ */
+
+import fs from "node:fs";
+import path from "node:path";
+import { execSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const TEMPLATE_DIR = path.resolve(__dirname, "..", "template");
+
+// ---------------------------------------------------------------- args
+function parseArgs(argv) {
+  const args = { _: [], flags: {} };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a.startsWith("--")) {
+      const key = a.slice(2);
+      const next = argv[i + 1];
+      if (next && !next.startsWith("--")) {
+        args.flags[key] = next;
+        i++;
+      } else {
+        args.flags[key] = true;
+      }
+    } else {
+      args._.push(a);
+    }
+  }
+  return args;
+}
+
+const argv = parseArgs(process.argv.slice(2));
+const topicRaw = argv._.join(" ").trim();
+if (!topicRaw) {
+  console.error(
+    'Usage: node scripts/createv.mjs "<TOPIC>" [--out <dir>] [--render] [--still] [--frames <n>]'
+  );
+  process.exit(1);
+}
+
+const fps = Number(argv.flags.fps) || 30;
+const width = Number(argv.flags.width) || 1080;
+const height = Number(argv.flags.height) || 1920;
+
+// ---------------------------------------------------------------- helpers
+function slugify(s) {
+  return s
+    .toLowerCase()
+    .replace(/["'`]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 48) || "video";
+}
+
+function shorten(s, max) {
+  const clean = s.replace(/^["'\s]+|["'\s.]+$/g, "");
+  if (clean.length <= max) return clean;
+  return clean.slice(0, max - 1).replace(/\s+\S*$/, "") + "…";
+}
+
+function splitTopic(t) {
+  const clean = t.replace(/^["'\s]+|["'\s.]+$/g, "").trim();
+  const vs = clean.split(/\s+vs\.?\s+/i);
+  if (vs.length === 2) {
+    return { waste: vs[0].trim(), alt: vs[1].trim(), clean };
+  }
+  return { waste: clean, alt: "the tools that already exist", clean };
+}
+
+function rs(dir, name) {
+  return path.join(dir, name);
+}
+
+function ensureDir(d) {
+  fs.mkdirSync(d, { recursive: true });
+}
+
+function copyDir(src, dest) {
+  ensureDir(dest);
+  for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
+    if (entry.name === "node_modules" || entry.name === "out") continue;
+    const s = path.join(src, entry.name);
+    const d = path.join(dest, entry.name);
+    if (entry.isDirectory()) copyDir(s, d);
+    else fs.copyFileSync(s, d);
+  }
+}
+
+function findNodeModules(start) {
+  let dir = path.resolve(start);
+  while (true) {
+    if (fs.existsSync(path.join(dir, "node_modules", "remotion"))) return dir;
+    const parent = path.dirname(dir);
+    if (parent === dir) return null;
+    dir = parent;
+  }
+}
+
+function run(cmd, cwd) {
+  console.log(`\n> ${cmd}\n  (cwd: ${cwd})`);
+  execSync(cmd, { cwd, stdio: "inherit", shell: true });
+}
+
+// ---------------------------------------------------------------- content model
+function buildScenes(topic) {
+  const { waste, alt, clean } = splitTopic(topic);
+  const hookEn = shorten(clean, 62);
+  const hookHi = /vs/i.test(clean)
+    ? "मेहनत vs स्मार्ट तरीका — सच क्या है?"
+    : "मेहनत ओवररेटेड है अगर आप मौजूद टूल्स भूल जाएं…";
+
+  // 10 micro-scenes: 3,4,4,4,4,4,4,4,4,5 = 40s
+  const defs = [
+    ["Scene01", "THE HOOK", 0, 3, "MEERA", "pastel-yellow",
+      hookEn,
+      hookHi,
+      "speed-line whoosh, paper rustle, coffee splash",
+      "Rapid whip-pan, sudden freeze-frame on STOP banner",
+      `Young Indian anime girl (Meera) mid-panic at a cluttered desk, papers flying, coffee tipping; 90s retro anime, Makoto Shinkai lighting, pastel/neon contrast, clean lineart, 9:16 vertical`,
+      "no 3D CGI, no distorted hands, no extra limbs, no blurry lineart"],
+    ["Scene02", "THE HARD WAY", 3, 4, "MEERA", "pastel-yellow",
+      `Grinding manually: ${shorten(waste, 46)} — every single day.`,
+      "हर दिन वही मैनुअल मेहनत, वही थकान।",
+      "typing clack, pen scribble, sigh, notification ping",
+      "Close-up on hands typing, zoom out to stressed face",
+      `Meera doing slow manual work at a messy desk, stress sweat-drops; 90s retro anime, Shinkai lighting, pastel/neon contrast, clean lineart, 9:16 vertical`,
+      "no 3D CGI, no distorted hands, no extra limbs, no blurry lineart"],
+    ["Scene03", "HARD WAY x100", 7, 4, "MEERA", "pastel-yellow",
+      "100 people repeat the same wasteful mistake.",
+      "100 लोग वही बेकार गलती दोहराते हैं।",
+      "crowd murmur, repetitive typing, distant chimes",
+      "Zoom out to reveal 100+ identical stressed workers",
+      `100+ diverse people in identical stressed poses repeating manual work, office grid; 90s retro anime, Shinkai lighting, pastel/neon contrast, clean lineart, 9:16 vertical`,
+      "no 3D CGI, no distorted limbs, no extra people, no inconsistent designs"],
+    ["Scene04", "4TH-WALL PAUSE", 11, 4, "ARYAN", "mint-cyan",
+      "Enough. Chai first, then the plan.",
+      "बस। पहले चाय, फिर प्लान।",
+      "chai cup clink, finger snap, soft sigh",
+      "Aryan steps in, snaps fingers, sips chai, deadpan smirk",
+      `Aryan (boy) with round silver glasses and sage-green jacket stepping in with a chai cup, calm smirk, finger snap; 90s retro anime, Shinkai lighting, clean lineart, 9:16 vertical`,
+      "no 3D CGI, no distorted glasses, no extra limbs, no blurry lineart"],
+    ["Scene05", "SMART SHIFT", 15, 4, "ARYAN", "mint-cyan",
+      `Use ${shorten(alt, 40)}. Work smart, not hard.`,
+      "जो पहले से है वही इस्तेमाल करो। स्मार्ट बनो।",
+      "digital whoosh, tablet click, soft chime",
+      "Aryan gestures to a clean template interface, zoom-in",
+      `Aryan pointing at a clean template/automation interface on a tablet, confident smirk; 90s retro anime, Shinkai lighting, pastel/neon contrast, clean lineart, 9:16 vertical`,
+      "no 3D CGI, no distorted tablet, no blurry text, no extra limbs"],
+    ["Scene06", "INDIVIDUAL WIN", 19, 4, "MEERA", "pastel-yellow",
+      "Save hours, money, and your sanity.",
+      "घंटे, पैसे और शांति — सब बचाओ।",
+      "clock ticking fast, chime, sigh of relief",
+      "Close-up on phone showing '5 hrs saved', Meera smiling",
+      `Meera relieved, checking a phone showing '5 hrs saved' sparkle, organized desk; 90s retro anime, Shinkai lighting, pastel/neon contrast, clean lineart, 9:16 vertical`,
+      "no 3D CGI, no distorted phone, no blurry text, no extra limbs"],
+    ["Scene07", "CUSTOMER WIN", 23, 4, "ARYAN", "mint-cyan",
+      "Customers get faster, cleaner results.",
+      "ग्राहकों को तेज़, साफ़ नतीजे मिलते हैं।",
+      "pop sound, happy emoji chime",
+      "Split screen: polished smart result vs cluttered manual one",
+      `Split screen: clean smart output vs messy manual output, happy customer; 90s retro anime, Shinkai lighting, pastel vs dark contrast, clean lineart, 9:16 vertical`,
+      "no 3D CGI, no distorted faces, no blurry text, no inconsistent lighting"],
+    ["Scene08", "SYSTEM WIN", 27, 4, "ARYAN", "mint-cyan",
+      "Shared tools: less waste, more energy.",
+      "साझा टूल्स: कम बर्बादी, ज़्यादा ऊर्जा।",
+      "energy wave whoosh, planet chime",
+      "Wide shot of planet with glowing energy waves connecting devices",
+      `Stylized planet orbited by glowing energy waves linking devices; 90s retro anime, Shinkai lighting, pastel teal/neon contrast, clean lineart, 9:16 vertical`,
+      "no 3D CGI, no distorted planet, no blurry energy waves"],
+    ["Scene09", "COUNTDOWN SETUP", 31, 4, "ARYAN", "mint-cyan",
+      "Seconds left… the tool is the hero!",
+      "कुछ सेकंड बचे… टूल ही हीरो है!",
+      "clock ticking, music swell, record scratch",
+      "Close-up on Aryan, chai cup high, glasses glint, countdown",
+      `Aryan raising chai cup, glasses glinting, big countdown numbers; 90s retro anime, Shinkai lighting, pastel/neon contrast, clean lineart, 9:16 vertical`,
+      "no 3D CGI, no distorted chai cup, no extra limbs, no blurry lineart"],
+    ["Scene10", "LOOP & CHIBI", 35, 5, "ARYAN", "mint-cyan",
+      "Next time, don't grind — use what exists.",
+      "अगली बार मेहनत मत करो — जो है वही इस्तेमाल करो।",
+      "laugh track, record scratch, chai clink, loop whoosh",
+      "Chibi reaction, smooth loop back to Scene 01 hook",
+      `Chibi Aryan laughing with chai cup, glasses pop, loop arrow to Scene 01; 90s retro anime, Shinkai lighting, pastel/neon contrast, clean lineart, 9:16 vertical`,
+      "no 3D CGI, no distorted chibi, no extra limbs, no blurry lineart"],
+  ];
+
+  return defs.map((d) => {
+    const [id, name, startSeconds, durationSeconds, speaker, captionColor, voEn, voHi, sfx, camera, prompt, negativePrompt] = d;
+    return { id, name, startSeconds, durationSeconds, voEn, voHi, speaker, captionColor, sfx, camera, prompt, negativePrompt };
+  });
+}
+
+// ---------------------------------------------------------------- generated scenesConfig.ts
+function buildScenesConfigTs(scenes, meta) {
+  const totalFrames = scenes.reduce((a, s) => a + s.durationSeconds * fps, 0);
+  const scenesJson = JSON.stringify(scenes, null, 2);
+  return `// AUTO-GENERATED by /createv for: ${meta.topic.replace(/\n/g, " ")}
+// Do not edit by hand unless you know the scene shape.
+
+export const WIDTH = ${width};
+export const HEIGHT = ${height};
+export const FPS = ${fps};
+export const TOTAL_FRAMES = ${totalFrames};
+export const SECONDS = ${Math.round(totalFrames / fps)};
+
+export interface SceneEntry {
+  id: string;
+  name: string;
+  startSeconds: number;
+  durationSeconds: number;
+  voEn: string;
+  voHi: string;
+  speaker: "ARYAN" | "MEERA";
+  captionColor: "mint-cyan" | "pastel-yellow";
+  sfx: string;
+  camera: string;
+  prompt: string;
+  negativePrompt: string;
+}
+
+export const SCENES: SceneEntry[] = ${scenesJson};
+
+export function getSceneFrameRange(scene: SceneEntry): [number, number] {
+  return [scene.startSeconds * FPS, (scene.startSeconds + scene.durationSeconds) * FPS];
+}
+
+export function getSceneAtFrame(frame: number): SceneEntry | null {
+  return (
+    SCENES.find((s) => {
+      const [start, end] = getSceneFrameRange(s);
+      return frame >= start && frame < end;
+    }) ?? null
+  );
+}
+
+export function getSequenceDuration(): number {
+  return TOTAL_FRAMES;
+}
+
+export function isLoopZone(frame: number): boolean {
+  return frame >= TOTAL_FRAMES - 15;
+}
+`;
+}
+
+// ---------------------------------------------------------------- markdown writers
+function buildScriptMd(topic, scenes) {
+  const { waste, alt } = splitTopic(topic);
+  const g = (id) => scenes.find((s) => s.id === id);
+  const row = (label, en, hi) => `**${label}**\n- EN: ${en}\n- HI: ${hi}\n`;
+  return `# /createv — Master Script
+
+**Input topic:** ${topic}
+**Wasteful habit:** ${waste}
+**Smart alternative:** ${alt}
+
+## Section 1 — Viral hooks & titles
+1. (EN) Stop grinding the hard way when the tool already exists.
+2. (EN) ${shorten(waste, 60)}? Here's the cheat code.
+3. (HI) मेहनत ओवररेटेड है — यहाँ स्मार्ट तरीका है।
+4. (HI) क्यों ${shorten(alt, 40)} नहीं इस्तेमाल करते?
+
+## Section 2 — English voiceover (timestamps)
+${scenes.map((s) => `- [${s.id}] ${s.startSeconds}s–${s.startSeconds + s.durationSeconds}s — **${s.speaker}**: ${s.voEn}`).join("\n")}
+
+## Section 3 — Hindi/Hinglish voiceover
+${scenes.map((s) => `- [${s.id}] — **${s.speaker}**: ${s.voHi}`).join("\n")}
+
+## Section 5 — Hashtags
+- EN: #shorts #productivity #lifehacks #smartwork #tools #anime
+- HI: #शॉर्ट्स #प्रोडक्टिविटी #स्मार्टवर्क #हिंदी #टिप्स
+`;
+}
+
+function buildSceneSheetMd(scenes) {
+  const blocks = scenes.map((s) => {
+    const startM = Math.floor(s.startSeconds / 60);
+    const startS = String(s.startSeconds % 60).padStart(2, "0");
+    const endT = s.startSeconds + s.durationSeconds;
+    const endM = Math.floor(endT / 60);
+    const endS = String(endT % 60).padStart(2, "0");
+    return `### ${s.id}: ${s.name} (${startM}:${startS}–${endM}:${endS} | ${s.durationSeconds}.0s)
+- **Voiceover / Audio Sync:** [${s.speaker}] ${s.voEn} / ${s.voHi} — *${s.sfx}*
+- **Camera & Motion:** ${s.camera}
+- **Master 2D Prompt:** ${s.prompt}
+- **Negative Prompt:** ${s.negativePrompt}
+`;
+  });
+  return `# /createv — Scene-by-Scene 2D Prompt Sheet\n\n${blocks.join("\n---\n\n")}`;
+}
+
+function buildTimeline(scenes) {
+  return {
+    fps,
+    width,
+    height,
+    totalSeconds: scenes.reduce((a, s) => a + s.durationSeconds, 0),
+    totalFrames: scenes.reduce((a, s) => a + s.durationSeconds * fps, 0),
+    beats: scenes.map((s) => ({
+      id: s.id,
+      name: s.name,
+      start: s.startSeconds,
+      duration: s.durationSeconds,
+      speaker: s.speaker,
+      voEn: s.voEn,
+      voHi: s.voHi,
+    })),
+  };
+}
+
+// ---------------------------------------------------------------- main
+const topic = topicRaw;
+const slug = argv.flags.slug || slugify(topic);
+const outDir = path.resolve(process.cwd(), argv.flags.out || path.join("out", slug));
+
+console.log(`\n=== /createv ===`);
+console.log(`topic : ${topic}`);
+console.log(`slug  : ${slug}`);
+console.log(`out   : ${outDir}`);
+
+// 1) scaffold from template
+if (fs.existsSync(outDir) && fs.readdirSync(outDir).length > 0) {
+  console.log(`\n[1/6] Output dir exists — reusing.`);
+} else {
+  console.log(`\n[1/6] Copying template → ${outDir}`);
+}
+copyDir(TEMPLATE_DIR, outDir);
+
+// 2) build content
+const scenes = buildScenes(topic);
+const meta = { topic };
+
+// 3) write content files
+console.log(`[2/6] Writing content/`);
+const contentDir = rs(outDir, "content");
+ensureDir(contentDir);
+fs.writeFileSync(rs(contentDir, "script.md"), buildScriptMd(topic, scenes), "utf8");
+fs.writeFileSync(rs(contentDir, "scene-sheet.md"), buildSceneSheetMd(scenes), "utf8");
+fs.writeFileSync(rs(contentDir, "timeline.json"), JSON.stringify(buildTimeline(scenes), null, 2), "utf8");
+fs.writeFileSync(
+  rs(contentDir, "tasks.json"),
+  JSON.stringify(
+    {
+      slug,
+      topic,
+      status: "built",
+      createdAt: new Date().toISOString(),
+      scenes: scenes.length,
+      durationSeconds: scenes.reduce((a, s) => a + s.durationSeconds, 0),
+    },
+    null,
+    2
+  ),
+  "utf8"
+);
+
+// 4) generate scenesConfig.ts
+console.log(`[3/6] Generating src/scenesConfig.ts`);
+ensureDir(rs(outDir, "src"));
+fs.writeFileSync(rs(rs(outDir, "src"), "scenesConfig.ts"), buildScenesConfigTs(scenes, meta), "utf8");
+
+// 5) ensure modules
+console.log(`[4/6] Checking dependencies…`);
+const rootWithModules = findNodeModules(outDir);
+if (!rootWithModules) {
+  console.log(`      No node_modules found above output — running npm install.`);
+  try {
+    run("npm install --no-audit --no-fund", outDir);
+  } catch (e) {
+    console.log("      npm install warned; attempting esbuild postinstall…");
+    try {
+      run("node node_modules/esbuild/install.js", outDir);
+    } catch {}
+  }
+} else {
+  console.log(`      Reusing node_modules from: ${rootWithModules}`);
+}
+
+// 6) render
+const wantStill = argv.flags.still === true;
+const wantRender = argv.flags.render === true;
+const frames = argv.flags.frames;
+
+// Run remotion from the nearest project that has node_modules, pointing at
+// the generated entry via a relative path. Falls back to the out dir itself.
+const moduleRoot = findNodeModules(outDir) || outDir;
+const posix = (p) => p.replace(/\\/g, "/");
+const relEntry = posix(path.relative(moduleRoot, rs(rs(outDir, "src"), "index.tsx")));
+const outSub = rs(outDir, "out");
+ensureDir(outSub);
+const relStill = posix(path.relative(moduleRoot, rs(outSub, "still.png")));
+const relVideo = posix(path.relative(moduleRoot, rs(outSub, "video.mp4")));
+
+if (wantStill) {
+  console.log(`[5/6] Rendering still…`);
+  const frame = Number(argv.flags.frame) || 45;
+  run(
+    `npx remotion still "${relEntry}" MyComposition "${relStill}" --frame=${frame} --overwrite`,
+    moduleRoot
+  );
+}
+
+if (wantRender) {
+  console.log(`[6/6] Rendering MP4…`);
+  const frameArg = frames ? ` --frames=${frames}` : "";
+  run(
+    `npx remotion render "${relEntry}" MyComposition "${relVideo}" --image-format jpeg --codec h264 --crf 18 --overwrite${frameArg}`,
+    moduleRoot
+  );
+}
+
+console.log(`\n✓ Done. Project: ${outDir}`);
+console.log(`  • content/script.md`);
+console.log(`  • content/scene-sheet.md`);
+console.log(`  • content/timeline.json`);
+console.log(`  • src/scenesConfig.ts`);
+if (wantStill) console.log(`  • out/still.png`);
+if (wantRender) console.log(`  • out/video.mp4`);
+console.log(`\nRender manually with:\n  cd "${outDir}"\n  npx remotion render src/index.tsx MyComposition out/video.mp4`);
