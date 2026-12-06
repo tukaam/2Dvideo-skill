@@ -31,18 +31,20 @@ For each micro-scene: timestamp & duration; VO/audio sync + SFX; camera & motion
 - 10 scenes at 3/4 s ≈ 37–40 s ≈ 1110–1200 frames.
 - Keep every scene 2.5–4 s. No beat longer than 5 s.
 
-## Audio stage (EN + HI tracks)
+## Audio stage (Kitten TTS 2 Pico)
 
-The scaffolder produces two full-length voice tracks and muxes them:
+The scaffolder produces one full-length voice track in the requested language and muxes it:
 
-1. `synth_sapi.ps1` — Windows SAPI TTS. Aryan = David (male), Meera = Zira (female). English lines read verbatim; Hindi lines are read as Hinglish transliteration (works with English-only voices).
-2. `mix_audio.py` — numpy + ffmpeg. Places each line at its scene start, adds a lo-fi music bed + SFX, normalises to −1 dBFS, writes `en_track.wav` / `hi_track.wav`.
-3. `createv.mjs` muxes the silent render into three outputs:
-   - `out/video.mp4` — English audio (main)
-   - `out/video_hi.mp4` — Hindi audio
-   - `out/video_dual_audio.mkv` — both tracks, tagged `language=eng` / `language=hin`
+1. `kitten_tts.py` — [`KittenML/kitten-tts-2-pico`](https://huggingface.co/KittenML/kitten-tts-2-pico) (`pip install kittenml soundfile`). 24 kHz, int8 ONNX ≈ 8 MB, CPU-only. Voices: `Eleanor`/`Otis` (EN), `Priya`/`Arjun` (HI). Hindi is spoken natively in Devanagari — no transliteration.
+2. `synth_sapi.ps1` — fallback used only when `kittenml` is unavailable. Reads Hinglish transliteration for `--lang hi` because stock Windows voices cannot read Devanagari.
+3. `mix_audio.py` — numpy + ffmpeg. Places each line at its scene start, adds a lo-fi music bed + SFX, normalises to −1 dBFS, writes `<lang>_track.wav`.
+4. `createv.mjs` muxes the silent render:
+   - `out/video.mp4` — voiceover in the requested language (English by default), English subtitles burned in
+   - `out/video_dual_audio.mkv` — only with `--dual-audio` (both `eng` + `hin` tracks)
 
-Requirements: `ffmpeg` on PATH (or Remotion's bundled ffmpeg), Python 3 + `numpy`, and Windows SAPI voices (built into Windows). Without these, the video falls back to silent and a warning is printed.
+Language rule: English by default; if the prompt names a language (`in Hindi`, `hindi mein`, `हिंदी में`) or `--lang hi` is passed, the voiceover switches. **Subtitles are always English.**
+
+Without Python/TTS the video falls back to a music-only track and a warning is printed.
 
 ## Render commands
 
@@ -54,9 +56,14 @@ npx remotion still src/index.tsx MyComposition out/still.png --frame=45
 npx remotion render src/index.tsx MyComposition out/video_silent.mp4 --frames=0-90
 ffmpeg -i out/video_silent.mp4 -i audio/en_track.wav -map 0:v -map 1:a -c:v copy -c:a aac -shortest out/video.mp4
 
-# master (silent) then mux
+# master (silent) then mux the voiceover track built for the requested language
 npx remotion render src/index.tsx MyComposition out/video_silent.mp4 \
   --image-format jpeg --codec h264 --crf 18 --overwrite
+ffmpeg -i out/video_silent.mp4 -i audio/en_track.wav \
+  -map 0:v -map 1:a -c:v copy -c:a aac \
+  -metadata:s:a:0 language=eng -shortest out/video.mp4
+
+# optional dual-audio master (needs both en_track.wav and hi_track.wav)
 ffmpeg -i out/video_silent.mp4 -i audio/en_track.wav -i audio/hi_track.wav \
   -map 0:v -map 1:a -map 2:a -c:v copy -c:a aac \
   -metadata:s:a:0 language=eng -metadata:s:a:1 language=hin \

@@ -108,7 +108,7 @@ export const Scene: React.FC<SceneProps> = ({ sceneId }) => {
           letterSpacing: 0.5,
         }}
       >
-        THE ARYAN &amp; MEERA SHOW · EN + हिंदी
+        THE ARYAN &amp; MEERA SHOW · ENGLISH SUBTITLES
       </div>
     </div>
   );

@@ -6,15 +6,18 @@
  *   node scripts/createv.mjs "<TOPIC>" [--out <dir>] [--render] [--still]
  *                                         [--frames <n>] [--fps 30]
  *                                         [--width 1080] [--height 1920]
+ *                                         [--lang en|hi] [--tts auto|kitten|sapi]
+ *                                         [--dual-audio]
  *
  * What it does (deterministic, no network for content):
  *   1. Parses the topic into TOPIC (wasteful habit) + SMART ALTERNATIVE.
- *   2. Writes content/script.md  (bilingual EN+HI, Aryan & Meera banter).
+ *   2. Writes content/script.md  (Aryan & Meera banter; English subtitles).
  *   3. Writes content/scene-sheet.md (10 micro-scenes, 35-40s).
  *   4. Writes content/timeline.json + content/tasks.json.
  *   5. Scaffolds a complete Remotion project from ./template into <out>/.
- *   6. Generates src/scenesConfig.ts with the bilingual captions.
- *   7. Optionally renders a still and/or the MP4.
+ *   6. Generates src/scenesConfig.ts with English captions.
+ *   7. Builds the voiceover with Kitten TTS 2 Pico (SAPI fallback), muxes audio.
+ *   8. Optionally renders a still and/or the MP4.
  *
  * If run inside an existing node project (node_modules/remotion found by
  * walking up), it reuses those modules; otherwise it runs `npm install`.
@@ -329,24 +332,27 @@ function buildTimeline(scenes) {
 
 // ---------------------------------------------------------------- audio
 /**
- * Per-scene TTS text. English is spoken by SAPI (David/Zira). The "Hindi"
- * track is spoken as Hinglish transliteration because most Windows installs
- * only ship English voices — this keeps the Hindi track intelligible.
+ * Per-scene TTS text.
+ *  - `en`  : English voiceover (spoken verbatim).
+ *  - `hi`  : Devanagari Hindi text (Kitten TTS 2 Pico speaks Hindi natively).
+ *  - `hiRoman` : Hinglish transliteration — only used by the SAPI fallback,
+ *                because stock Windows voices cannot read Devanagari.
  */
 function ttsFor(scene, ctx) {
   const map = {
-    Scene01: { en: ctx.hookEn, hi: "Mehnat overrated hai agar aap maujood tools bhool jaayein." },
-    Scene02: { en: "Grinding manually, every single day.", hi: "Har din wahi manual mehnat, wahi thakaan." },
-    Scene03: { en: "One hundred people repeat the same wasteful mistake.", hi: "Sau log wahi bekaar galti dohraate hain." },
-    Scene04: { en: "Enough. Chai first, then the plan.", hi: "Bas. Pehle chai, phir plan." },
-    Scene05: { en: "Use the tools that already exist. Work smart, not hard.", hi: "Jo pehle se hai wahi istemaal karo. Smart bano." },
-    Scene06: { en: "Save hours, money, and your sanity.", hi: "Ghante, paise aur shaanti, sab bachao." },
-    Scene07: { en: "Customers get faster, cleaner results.", hi: "Graahkon ko tez, saaf nateeje milte hain." },
-    Scene08: { en: "Shared tools. Less waste, more energy.", hi: "Saajha tools. Kam barbaadi, zyada oorja." },
-    Scene09: { en: "Seconds left. The tool is the hero!", hi: "Kuch second bache. Tool hi hero hai!" },
-    Scene10: { en: "Next time, don't grind. Use what exists.", hi: "Agli baar mehnat mat karo. Jo hai wahi istemaal karo." },
+    Scene01: { en: ctx.hookEn, hiRoman: "Mehnat overrated hai agar aap maujood tools bhool jaayein." },
+    Scene02: { en: "Grinding manually, every single day.", hiRoman: "Har din wahi manual mehnat, wahi thakaan." },
+    Scene03: { en: "One hundred people repeat the same wasteful mistake.", hiRoman: "Sau log wahi bekaar galti dohraate hain." },
+    Scene04: { en: "Enough. Chai first, then the plan.", hiRoman: "Bas. Pehle chai, phir plan." },
+    Scene05: { en: "Use the tools that already exist. Work smart, not hard.", hiRoman: "Jo pehle se hai wahi istemaal karo. Smart bano." },
+    Scene06: { en: "Save hours, money, and your sanity.", hiRoman: "Ghante, paise aur shaanti, sab bachao." },
+    Scene07: { en: "Customers get faster, cleaner results.", hiRoman: "Graahkon ko tez, saaf nateeje milte hain." },
+    Scene08: { en: "Shared tools. Less waste, more energy.", hiRoman: "Saajha tools. Kam barbaadi, zyada oorja." },
+    Scene09: { en: "Seconds left. The tool is the hero!", hiRoman: "Kuch second bache. Tool hi hero hai!" },
+    Scene10: { en: "Next time, don't grind. Use what exists.", hiRoman: "Agli baar mehnat mat karo. Jo hai wahi istemaal karo." },
   };
-  return map[scene.id] || { en: scene.voEn, hi: "Smart kaam karo, mehnat nahi." };
+  const t = map[scene.id] || { en: scene.voEn, hiRoman: "Smart kaam karo, mehnat nahi." };
+  return { en: t.en, hi: scene.voHi, hiRoman: t.hiRoman };
 }
 
 function buildAudioManifest(scenes, ctx) {
@@ -359,6 +365,7 @@ function buildAudioManifest(scenes, ctx) {
         speaker: s.speaker,
         enText: t.en,
         hiText: t.hi,
+        hiRoman: t.hiRoman,
       };
     }),
   };
@@ -380,56 +387,119 @@ function ff(cmd, cwd) {
   return tryRun(`npx remotion ffmpeg ${cmd}`, cwd);
 }
 
-function buildAudio(outDir) {
+/**
+ * Pick the spoken language. Default is English. If the topic explicitly names
+ * a language ("in hindi", "hindi mein", "हिंदी में") we honour it. Subtitles
+ * stay English in every case.
+ */
+const LANG_ALIASES = {
+  en: "en", english: "en", angrezi: "en",
+  hi: "hi", hindi: "hi", hindī: "hi", hinglish: "hi", हिंदी: "hi", हिन्दी: "hi",
+};
+
+function detectLang(topic, flagLang) {
+  if (flagLang) {
+    const hit = LANG_ALIASES[String(flagLang).toLowerCase()];
+    if (hit) return hit;
+    console.log(`  ! Unsupported --lang "${flagLang}" — falling back to English.`);
+  }
+  const t = topic.toLowerCase();
+  if (/(\b|\W)(hindi|hinglish|hindī)(\b|\W)|हिंदी|हिन्दी/.test(t)) return "hi";
+  return "en";
+}
+
+const LANG_META = {
+  en: { code: "eng", label: "English", voiceNote: "English" },
+  hi: { code: "hin", label: "Hindi", voiceNote: "Hindi" },
+};
+
+function pythonHasKitten() {
+  const probes = ["python", "py"];
+  for (const py of probes) {
+    try {
+      execSync(`${py} -c "import kittenml, soundfile"`, { stdio: "ignore" });
+      return py;
+    } catch {}
+  }
+  return null;
+}
+
+const KITTEN_PY = argv.flags.tts === "sapi" ? null : pythonHasKitten();
+
+function buildAudio(outDir, lang) {
   const audioDir = rs(outDir, "audio");
   const linesDir = rs(audioDir, "lines");
   ensureDir(linesDir);
   const manifest = rs(rs(outDir, "content"), "audio_manifest.json");
+  const trackOut = rs(audioDir, `${lang}_track.wav`);
+  const wantTts = argv.flags.tts === "kitten" ? "kitten" : argv.flags.tts === "sapi" ? "sapi" : KITTEN_PY ? "kitten" : "sapi";
 
-  if (process.platform === "win32") {
-    const ps = rs(__dirname, "synth_sapi.ps1");
-    tryRun(
-      `powershell -NoProfile -ExecutionPolicy Bypass -File "${ps}" -Manifest "${manifest}" -OutDir "${linesDir}"`,
+  // 1) voice lines
+  if (wantTts === "kitten" && KITTEN_PY) {
+    console.log(`      voice: Kitten TTS 2 Pico (KittenML/kitten-tts-2-pico, ${lang})`);
+    const kit = rs(__dirname, "kitten_tts.py");
+    const ok = tryRun(
+      `${KITTEN_PY} "${kit}" --manifest "${manifest}" --out-dir "${linesDir}" --lang ${lang}`,
       outDir
     );
-  } else {
-    console.log("  ! Non-Windows: SAPI TTS unavailable — building music-only tracks.");
+    if (!ok) console.log("      ! Kitten TTS failed — falling back to SAPI");
   }
 
+  const linePrefix = `${lang}_Scene`;
+  const haveLines = fs.existsSync(linesDir) && fs.readdirSync(linesDir).some((f) => f.startsWith(linePrefix) && f.endsWith(".wav"));
+  if (!haveLines && process.platform === "win32") {
+    console.log(`      voice: Windows SAPI fallback (${lang})`);
+    const ps = rs(__dirname, "synth_sapi.ps1");
+    tryRun(
+      `powershell -NoProfile -ExecutionPolicy Bypass -File "${ps}" -Manifest "${manifest}" -OutDir "${linesDir}" -Lang ${lang}`,
+      outDir
+    );
+  }
+  if (wantTts === "kitten" && argv.flags["tts-strict"] === true && !haveLines) {
+    console.log("      ! --tts-strict set but no Kitten lines were produced");
+  }
+
+  // 2) music bed + SFX + placement
   const mixer = rs(__dirname, "mix_audio.py");
-  const enOut = rs(audioDir, "en_track.wav");
-  const hiOut = rs(audioDir, "hi_track.wav");
-  const args = `--manifest "${manifest}" --lines-dir "${linesDir}" --out-en "${enOut}" --out-hi "${hiOut}"`;
+  const args = `--manifest "${manifest}" --lines-dir "${linesDir}" --lang ${lang} --out "${trackOut}"`;
   const mixed =
     tryRun(`python "${mixer}" ${args}`, outDir) ||
     tryRun(`py "${mixer}" ${args}`, outDir);
 
-  return mixed && fs.existsSync(enOut) && fs.existsSync(hiOut);
+  return mixed && fs.existsSync(trackOut);
 }
 
-function muxAudio(outDir) {
+function muxAudio(outDir, lang, wantDual) {
   const outSub = rs(outDir, "out");
   const silent = rs(outSub, "video_silent.mp4");
-  const en = rs(rs(outDir, "audio"), "en_track.wav");
-  const hi = rs(rs(outDir, "audio"), "hi_track.wav");
-  if (!fs.existsSync(silent) || !fs.existsSync(en)) return false;
+  const track = rs(rs(outDir, "audio"), `${lang}_track.wav`);
+  if (!fs.existsSync(silent) || !fs.existsSync(track)) return false;
 
-  const enMp4 = rs(outSub, "video_en.mp4");
-  const hiMp4 = rs(outSub, "video_hi.mp4");
-  const mkv = rs(outSub, "video_dual_audio.mkv");
+  const meta = LANG_META[lang] || LANG_META.en;
+  const mainOut = rs(outSub, "video.mp4");
 
-  ff(`-y -hide_banner -loglevel error -i "${silent}" -i "${en}" -map 0:v:0 -map 1:a:0 -c:v copy -c:a aac -b:a 192k -shortest "${enMp4}"`, outDir);
-  ff(`-y -hide_banner -loglevel error -i "${silent}" -i "${hi}" -map 0:v:0 -map 1:a:0 -c:v copy -c:a aac -b:a 192k -shortest "${hiMp4}"`, outDir);
-  ff(
-    `-y -hide_banner -loglevel error -i "${silent}" -i "${en}" -i "${hi}" -map 0:v:0 -map 1:a:0 -map 2:a:0 -c:v copy -c:a aac -b:a 192k -metadata:s:a:0 language=eng -metadata:s:a:0 title="English" -metadata:s:a:1 language=hin -metadata:s:a:1 title="Hindi" -shortest "${mkv}"`,
+  const ok = ff(
+    `-y -hide_banner -loglevel error -i "${silent}" -i "${track}" -map 0:v:0 -map 1:a:0 -c:v copy -c:a aac -b:a 192k -metadata:s:a:0 language=${meta.code} -shortest "${mainOut}"`,
     outDir
   );
+  if (!ok) return false;
 
-  if (fs.existsSync(enMp4)) {
-    fs.copyFileSync(enMp4, rs(outSub, "video.mp4"));
-    return true;
+  // Optional legacy dual-audio deliverable (both tracks, English default).
+  if (wantDual) {
+    const other = lang === "en" ? "hi" : "en";
+    const otherTrack = rs(rs(outDir, "audio"), `${other}_track.wav`);
+    if (fs.existsSync(otherTrack)) {
+      const mkv = rs(outSub, "video_dual_audio.mkv");
+      const tracks = lang === "en" ? [track, otherTrack] : [otherTrack, track];
+      ff(
+        `-y -hide_banner -loglevel error -i "${silent}" -i "${tracks[0]}" -i "${tracks[1]}" -map 0:v:0 -map 1:a:0 -map 2:a:0 -c:v copy -c:a aac -b:a 192k -metadata:s:a:0 language=eng -metadata:s:a:0 title="English" -metadata:s:a:1 language=hin -metadata:s:a:1 title="Hindi" -shortest "${mkv}"`,
+        outDir
+      );
+    } else {
+      console.log(`  ! dual-audio skipped: ${other} track not built (pass --dual-audio-langs en,hi)`);
+    }
   }
-  return false;
+  return true;
 }
 
 // ---------------------------------------------------------------- main
@@ -525,12 +595,15 @@ ensureDir(outSub);
 const relStill = posix(path.relative(moduleRoot, rs(outSub, "still.png")));
 const relSilent = posix(path.relative(moduleRoot, rs(outSub, "video_silent.mp4")));
 
-// 5) build audio tracks (EN + HI)
+// 5) build the audio track for the chosen language (English by default)
+const lang = detectLang(topic, argv.flags.lang);
+const wantDual = argv.flags["dual-audio"] === true;
+console.log(`\n[5/7] Building ${LANG_META[lang].label} audio track…`);
 let audioOk = false;
 if (argv.flags.audio !== false) {
-  console.log(`[5/7] Building audio tracks (EN + HI)…`);
-  audioOk = buildAudio(outDir);
-  console.log(audioOk ? `      audio tracks ready ✓` : `      audio skipped/failed — video will be silent`);
+  audioOk = buildAudio(outDir, lang);
+  if (audioOk && wantDual) buildAudio(outDir, lang === "en" ? "hi" : "en");
+  console.log(audioOk ? `      audio ready ✓ (${LANG_META[lang].label})` : `      audio skipped/failed — video will be silent`);
 }
 
 if (wantStill) {
@@ -550,8 +623,9 @@ if (wantRender) {
     moduleRoot
   );
 
-  if (audioOk && muxAudio(outDir)) {
-    console.log(`      muxed tracks → video.mp4 (English) + video_dual_audio.mkv (EN+HI)`);
+  if (audioOk && muxAudio(outDir, lang, wantDual)) {
+    console.log(`      muxed ${LANG_META[lang].label} audio → out/video.mp4`);
+    if (wantDual) console.log(`      dual-audio version → out/video_dual_audio.mkv`);
   } else {
     fs.copyFileSync(rs(outSub, "video_silent.mp4"), rs(outSub, "video.mp4"));
     console.log(`      no audio — wrote silent video.mp4`);
@@ -566,10 +640,8 @@ console.log(`  • content/audio_manifest.json`);
 console.log(`  • src/scenesConfig.ts`);
 if (wantStill) console.log(`  • out/still.png`);
 if (wantRender) {
-  console.log(`  • out/video.mp4 (English audio)`);
-  if (audioOk) {
-    console.log(`  • out/video_hi.mp4 (Hindi audio)`);
-    console.log(`  • out/video_dual_audio.mkv (EN + HI tracks)`);
-  }
+  console.log(`  • out/video.mp4 (${LANG_META[lang].label} audio · English subtitles)`);
+  if (audioOk && wantDual) console.log(`  • out/video_dual_audio.mkv (EN + HI audio tracks)`);
 }
 console.log(`\nRender manually with:\n  cd "${outDir}"\n  npx remotion render src/index.tsx MyComposition out/video_silent.mp4`);
+process.exit(0);

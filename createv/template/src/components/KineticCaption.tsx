@@ -12,7 +12,7 @@ import { useCurrentFrame } from "remotion";
 interface BilingualCaptionProps {
   /** English line */
   textEn: string;
-  /** Hindi line */
+  /** Hindi line (kept for data compatibility; not shown in default mode) */
   textHi: string;
   /** Speaker for color coding */
   speaker: "ARYAN" | "MEERA";
@@ -22,6 +22,11 @@ interface BilingualCaptionProps {
   duration: number;
   /** Key words to pop highlight */
   highlightWords?: string[];
+  /**
+   * Which subtitle line(s) to render. Defaults to English only — the video
+   * audio may be Hindi while subtitles stay English, per project rule.
+   */
+  mode?: "en" | "hi" | "both";
 }
 
 interface WordSpanProps {
@@ -76,6 +81,7 @@ export const KineticCaption: React.FC<BilingualCaptionProps> = ({
   startFrame,
   duration,
   highlightWords = [],
+  mode = "en",
 }) => {
   const frame = useCurrentFrame();
 
@@ -139,28 +145,32 @@ export const KineticCaption: React.FC<BilingualCaptionProps> = ({
         pointerEvents: "none",
       }}
     >
-      {/* English line */}
-      <div
-        style={{
-          display: "flex",
-          flexWrap: "wrap",
-          justifyContent: "center",
-          gap: 2,
-        }}
-      >
-        {renderLine(enWords, enPerFrame, 52, 800, 0)}
-      </div>
-      {/* Hindi line (slightly smaller) */}
-      <div
-        style={{
-          display: "flex",
-          flexWrap: "wrap",
-          justifyContent: "center",
-          gap: 2,
-        }}
-      >
-        {renderLine(hiWords, hiPerFrame, 42, 700, 1)}
-      </div>
+      {/* English line (always shown) */}
+      {mode !== "hi" && (
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            justifyContent: "center",
+            gap: 2,
+          }}
+        >
+          {renderLine(enWords, enPerFrame, 56, 800, 0)}
+        </div>
+      )}
+      {/* Hindi line (opt-in only) */}
+      {mode !== "en" && (
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            justifyContent: "center",
+            gap: 2,
+          }}
+        >
+          {renderLine(hiWords, hiPerFrame, 42, 700, 1)}
+        </div>
+      )}
     </div>
   );
 };

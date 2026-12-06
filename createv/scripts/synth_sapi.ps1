@@ -1,7 +1,14 @@
 param(
   [Parameter(Mandatory=$true)][string]$Manifest,
-  [Parameter(Mandatory=$true)][string]$OutDir
+  [Parameter(Mandatory=$true)][string]$OutDir,
+  [string]$Lang = "en"
 )
+
+# Synthesize voice lines with Windows SAPI (System.Speech).
+#   -Lang en  -> English lines (spoken verbatim)
+#   -Lang hi  -> Hindi lines, spoken as Hinglish transliteration
+#                (most Windows installs only ship English voices).
+# Aryan -> David (male), Meera -> Zira (female).
 
 $ErrorActionPreference = "Stop"
 Add-Type -AssemblyName System.Speech
@@ -15,6 +22,7 @@ if (-not (Test-Path $OutDir)) { New-Item -ItemType Directory -Path $OutDir -Forc
 $log = Join-Path $OutDir "_synth.log"
 "Manifest: $Manifest" | Out-File -FilePath $log -Encoding UTF8
 "OutDir:   $OutDir"   | Out-File -FilePath $log -Append -Encoding UTF8
+"Lang:     $Lang"     | Out-File -FilePath $log -Append -Encoding UTF8
 
 $rawJson = Get-Content -Path $Manifest -Raw -Encoding UTF8
 $mf = $rawJson | ConvertFrom-Json
@@ -31,16 +39,16 @@ foreach ($ln in $mf.lines) {
     $synth.SelectVoice($voice)
     $synth.Rate = if ($ln.speaker -eq "MEERA") { 2 } else { -1 }
 
-    $enPath = Join-Path $OutDir ("en_" + $ln.id + ".wav")
-    $hiPath = Join-Path $OutDir ("hi_" + $ln.id + ".wav")
+    $text = if ($Lang -eq "hi") {
+      if ($ln.PSObject.Properties.Name -contains "hiRoman" -and $ln.hiRoman) { [string]$ln.hiRoman } else { [string]$ln.hiText }
+    } else { [string]$ln.enText }
+    $path = Join-Path $OutDir ("{0}_{1}.wav" -f $Lang, $ln.id)
 
-    $synth.SetOutputToWaveFile($enPath)
-    $synth.Speak([string]$ln.enText)
-    $synth.SetOutputToWaveFile($hiPath)
-    $synth.Speak([string]$ln.hiText)
+    $synth.SetOutputToWaveFile($path)
+    $synth.Speak($text)
 
-    $sz = (Get-Item $enPath).Length
-    "OK $($ln.id) $($voice) en=$sz" | Out-File -FilePath $log -Append -Encoding UTF8
+    $sz = (Get-Item $path).Length
+    "OK $($ln.id) $($voice) lang=$Lang bytes=$sz" | Out-File -FilePath $log -Append -Encoding UTF8
   } catch {
     "ERR $($ln.id): $($_.Exception.Message)" | Out-File -FilePath $log -Append -Encoding UTF8
   }

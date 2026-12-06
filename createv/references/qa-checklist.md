@@ -25,10 +25,11 @@ Run after the master render. Report only what you measured or opened.
 
 ## Audio
 - [ ] `video.mp4` has an audio stream (not silent).
-- [ ] `video_hi.mp4` has an audio stream (Hindi track).
-- [ ] `video_dual_audio.mkv` has **two** audio streams tagged `eng` and `hin`.
+- [ ] Audio language tag matches the request: `eng` by default, `hin` when Hindi was asked for.
+- [ ] English subtitles are visible in every scene (audio language never removes them).
 - [ ] `ffmpeg -i <track> -af volumedetect -f null -` shows `mean_volume` above ≈ -40 dB.
 - [ ] VO is framed to scene start times; music bed does not drown the voice.
+- [ ] If `--dual-audio` was used, `video_dual_audio.mkv` has **two** audio streams tagged `eng` and `hin`.
 
 ## Determinism
 - [ ] Re-render a still at the same frame → identical pixels.

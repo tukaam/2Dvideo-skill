@@ -1,4 +1,4 @@
-# /createv — Topic → Bilingual 2D Anime Short (EN + हिंदी)
+# /createv — Topic → 2D Anime Short (English subtitles · language-aware voiceover)
 
 `/createv` is an agent skill that turns a single quoted topic or quote into a finished **vertical 9:16 anime-style short** for YouTube Shorts, Instagram Reels and TikTok — **bilingual in English + Hindi/Hinglish** — featuring the recurring cast **Aryan & Meera**.
 
@@ -24,12 +24,11 @@ In an agent that has this skill installed:
 You get:
 
 1. **Section 1 — Viral hooks & titles** (2 EN + 2 HI)
-2. **Section 2 — English VO script** with timestamps
-3. **Section 3 — Hindi/Hinglish VO script**
-4. **Section 4 — Scene-by-scene 2D anime prompt sheet** (10–12 scenes)
-5. **Section 5 — Shorts tags & hashtags** (EN + HI)
-6. **A rendered `video.mp4`** — 1080×1920, 30 fps, ~40 s, H.264, bilingual captions, seamless loop, **with English voiceover + lo-fi music + SFX**
-7. **Dual-audio deliverables** — `video_hi.mp4` (Hindi/Hinglish voiceover) and `video_dual_audio.mkv` with **two selectable audio tracks** tagged `eng` and `hin`
+2. **Section 2 — Voiceover script** in the video's language (English by default; Hindi when asked) with timestamps
+3. **Section 3 — Scene-by-scene 2D anime prompt sheet** (10–12 scenes)
+4. **Section 4 — Shorts tags & hashtags** (EN + HI)
+5. **A rendered `video.mp4`** — 1080×1920, 30 fps, ~40 s, H.264, **English subtitles**, seamless loop, with **Kitten TTS voiceover + lo-fi music + SFX**
+6. **Optional dual-audio** — `--dual-audio` adds `video_dual_audio.mkv` with two selectable tracks tagged `eng` and `hin`
 
 ## CLI (works standalone)
 
@@ -40,14 +39,17 @@ node createv/scripts/createv.mjs "Hard work is overrated when you ignore tools t
 # generate + render a look-proof still
 node createv/scripts/createv.mjs "your topic" --out ./out/demo --still --frame 45
 
-# generate + render the full MP4
+# full MP4 with English voiceover (default)
 node createv/scripts/createv.mjs "your topic" --out ./out/demo --render
+
+# same video but Hindi voiceover (subtitles stay English)
+node createv/scripts/createv.mjs "your topic in Hindi" --out ./out/demo --render
 
 # fast draft (first 3 seconds only)
 node createv/scripts/createv.mjs "your topic" --out ./out/demo --render --frames 0-90
 ```
 
-Flags: `--out <dir>`, `--render`, `--still`, `--frame <n>`, `--frames <a-b>`, `--fps 30`, `--width 1080`, `--height 1920`, `--slug <name>`.
+Flags: `--out <dir>`, `--render`, `--still`, `--frame <n>`, `--frames <a-b>`, `--lang en|hi`, `--tts auto|kitten|sapi`, `--dual-audio`, `--fps 30`, `--width 1080`, `--height 1920`, `--slug <name>`.
 
 ## Install
 
@@ -55,15 +57,20 @@ The skill lives in `createv/`. Copy it into your global agent skills directory:
 
 **PowerShell (Windows)**
 ```powershell
-./install.ps1
+./install.ps1                 # copies the skill + installs the Kitten TTS voice engine
+./install.ps1 -SkipTTS        # only copy the skill files
 ```
 
 **Bash (macOS / Linux)**
 ```bash
-./install.sh
+./install.sh                  # copies the skill + installs the Kitten TTS voice engine
+./install.sh --skip-tts       # only copy the skill files
 ```
 
-This copies `createv/` into `~/.agents/skills/createv/`.
+Both installers copy `createv/` into `~/.agents/skills/createv/`, then run
+`pip install kittenml soundfile` and pre-download **`KittenML/kitten-tts-2-pico`**
+(~8 MB, cached by Hugging Face) so the first render is instant. If Python or pip
+is unavailable the install still succeeds and voiceovers fall back to Windows SAPI.
 
 Manual:
 ```bash
@@ -87,7 +94,10 @@ createv-skill/
     │   ├── scene-sheet-template.md
     │   └── qa-checklist.md
     ├── scripts/
-    │   └── createv.mjs
+    │   ├── createv.mjs
+    │   ├── kitten_tts.py      # Kitten TTS 2 Pico voiceovers (EN + HI)
+    │   ├── synth_sapi.ps1     # Windows SAPI fallback
+    │   └── mix_audio.py       # music bed + SFX + line placement
     └── template/                # complete Remotion project (1080×1920, 30fps)
         ├── package.json
         ├── tsconfig.json
@@ -100,22 +110,39 @@ createv-skill/
 - Node.js ≥ 18
 - Internet on first render (Remotion downloads its Chrome Headless Shell ~130 MB)
 - Approved `esbuild` postinstall (if npm blocks it: `node node_modules/esbuild/install.js`)
-- **Audio**: `ffmpeg` on PATH (or Remotion's bundled ffmpeg), Python 3 + `numpy`, and Windows SAPI voices (built into Windows 10/11). On non-Windows or without these, the render falls back to a music-only/silent track and warns.
+- **Voice**: Python 3.10+ with `pip install kittenml soundfile`, and the `KittenML/kitten-tts-2-pico` model (~8 MB, auto-downloaded). `./install.ps1` / `./install.sh` does this for you.
+- **Audio mixing**: `ffmpeg` on PATH (or Remotion's bundled ffmpeg) + `numpy`.
+- Optional fallback: Windows SAPI voices (built into Windows 10/11) if `kittenml` is missing.
 
-## Dual-language audio
+## Voiceovers — Kitten TTS 2 Pico
 
-The English track uses SAPI **David** (Aryan) and **Zira** (Meera). Because most Windows installs ship only English voices, the Hindi track reads **Hinglish transliteration** so it stays intelligible. Both tracks get a lo-fi music bed + scene SFX, then the silent render is muxed into three files:
+[`KittenML/kitten-tts-2-pico`](https://huggingface.co/KittenML/kitten-tts-2-pico) is a 7.2M-parameter-per-language TTS model (24 kHz, int8 ONNX ≈ 8 MB, runs on CPU, Apache-2.0). It speaks 8 languages including **Hindi natively** (voices `Priya` / `Arjun`), so Hindi videos no longer use transliteration.
+
+| Speaker | English voice | Hindi voice |
+|---|---|---|
+| Meera | `Eleanor` | `Priya` |
+| Aryan | `Otis` | `Arjun` |
+
+Voices are chosen by speaker; `speed` is nudged slightly up for Meera and down for Aryan.
+
+**Language rule**
+- Voiceover defaults to **English**.
+- If the prompt names a language (`in Hindi`, `hindi mein`, `हिंदी में`) or you pass `--lang hi`, the voiceover is **Hindi**.
+- **Subtitles are always English**, in every video, regardless of the audio language.
+
+Engine order: `kittenml` → Windows SAPI → music-only (each fallback is logged). Force one with `--tts kitten` or `--tts sapi`.
+
+Outputs:
 
 ```
-out/video.mp4            → English audio (main)
-out/video_hi.mp4         → Hindi audio
-out/video_dual_audio.mkv → both audio tracks (eng + hin)
+out/video.mp4                 → video + voiceover in the requested language
+out/video_dual_audio.mkv      → only with --dual-audio (eng + hin tracks)
 ```
 
 ## Verification
 
 The skill includes a QA gate (`references/qa-checklist.md`). A rendered output is only "done" when:
-MP4 exists · 1080×1920 · 30 fps · 35–40 s · both languages on screen · locked character designs · hook in first 3 s · loop matches frame 0 · deterministic render.
+MP4 exists · 1080×1920 · 30 fps · 35–40 s · **English subtitles in every scene** · locked character designs · hook in first 3 s · loop matches frame 0 · audio non-silent in the requested language · deterministic render.
 
 ## Publish to GitHub
 
