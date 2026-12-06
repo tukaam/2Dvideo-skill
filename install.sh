@@ -29,28 +29,12 @@ if [ "$SKIP_TTS" -eq 1 ]; then
   exit 0
 fi
 
-PY=""
-for candidate in python3 python; do
-  if command -v "$candidate" >/dev/null 2>&1; then PY="$candidate"; break; fi
-done
-
-if [ -z "$PY" ]; then
-  echo "! Python not found — skipping Kitten TTS; voiceovers will be music-only."
+if ! command -v python3 >/dev/null 2>&1 && ! command -v python >/dev/null 2>&1; then
+  echo "! Python not found - skipping Kitten TTS; voiceovers will be music-only."
   exit 0
 fi
 
-echo "Installing voice engine: pip install kittenml soundfile ..."
-if ! "$PY" -m pip install --disable-pip-version-check kittenml soundfile; then
-  echo "! pip install failed — voiceovers will be music-only."
-  exit 0
-fi
-
-echo "Downloading model KittenML/kitten-tts-2-pico (~8 MB, cached by Hugging Face) ..."
-if "$PY" -c "from kittenml import KittenTTS; KittenTTS('KittenML/kitten-tts-2-pico'); print('Kitten TTS 2 Pico ready')"; then
-  echo "Voice engine ready (English + Hindi voices)."
-else
-  echo "! Model download failed — voiceovers will be music-only."
-fi
+bash "$DEST/scripts/install_voice.sh"
 
 echo "Verify SKILL.md:"
 head -n 5 "$DEST/SKILL.md"

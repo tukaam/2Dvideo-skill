@@ -116,14 +116,17 @@ Use **remotion-best-practices**, **remotion-create**, **remotion-markup**, **rem
 
 If `kittenml` is not installed (or synthesis fails) the pipeline **falls back to Windows SAPI** voices, then to a music-only track, and says so in the log.
 
-**Install the voice engine** (done automatically by `install.ps1` / `install.sh`):
+**Install the voice engine** (done automatically by `install.ps1` / `install.sh` → `scripts/install_voice.*`):
 
 ```bash
 pip install kittenml soundfile
-python -c "from kittenml import KittenTTS; KittenTTS('KittenML/kitten-tts-2-pico')"  # downloads ~8 MB model
+pip install --no-deps "kittenml==0.9.9"   # 0.9.9 is the first release with Pico support;
+                                          # pip otherwise backtracks to 0.9.7 (no Pico)
+pip install misaki num2words spacy        # English G2P deps missing from 0.9.9 metadata
+python -c "from kittenml import KittenTTS; print(KittenTTS('KittenML/kitten-tts-2-pico').available_voices)"
 ```
 
-The `kittenml` package pulls PyTorch + Transformers (~2–3 GB) even though Pico itself is tiny; on this machine the first install takes a while. If Python is unavailable the skill still renders with a music-only track.
+The package pulls PyTorch + Transformers (~1 GB) even though Pico itself is ~8 MB, so the first install takes a while. If Python is unavailable the skill still renders with a music-only track.
 
 The scaffold exists in `template/`. **Fastest path: run the scaffolder**:
 

@@ -35,7 +35,7 @@ For each micro-scene: timestamp & duration; VO/audio sync + SFX; camera & motion
 
 The scaffolder produces one full-length voice track in the requested language and muxes it:
 
-1. `kitten_tts.py` — [`KittenML/kitten-tts-2-pico`](https://huggingface.co/KittenML/kitten-tts-2-pico) (`pip install kittenml soundfile`). 24 kHz, int8 ONNX ≈ 8 MB, CPU-only. Voices: `Eleanor`/`Otis` (EN), `Priya`/`Arjun` (HI). Hindi is spoken natively in Devanagari — no transliteration.
+1. `kitten_tts.py` — [`KittenML/kitten-tts-2-pico`](https://huggingface.co/KittenML/kitten-tts-2-pico) via `pip install kittenml soundfile`, then `pip install --no-deps kittenml==0.9.9` (first Pico-capable release) plus `misaki num2words spacy` (its G2P deps). 24 kHz, int8 ONNX ≈ 8 MB, CPU-only. Voices: `Eleanor`/`Otis` (EN), `Priya`/`Arjun` (HI). Hindi is spoken natively in Devanagari — no transliteration.
 2. `synth_sapi.ps1` — fallback used only when `kittenml` is unavailable. Reads Hinglish transliteration for `--lang hi` because stock Windows voices cannot read Devanagari.
 3. `mix_audio.py` — numpy + ffmpeg. Places each line at its scene start, adds a lo-fi music bed + SFX, normalises to −1 dBFS, writes `<lang>_track.wav`.
 4. `createv.mjs` muxes the silent render:

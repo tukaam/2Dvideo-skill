@@ -67,10 +67,16 @@ The skill lives in `createv/`. Copy it into your global agent skills directory:
 ./install.sh --skip-tts       # only copy the skill files
 ```
 
-Both installers copy `createv/` into `~/.agents/skills/createv/`, then run
-`pip install kittenml soundfile` and pre-download **`KittenML/kitten-tts-2-pico`**
-(~8 MB, cached by Hugging Face) so the first render is instant. If Python or pip
-is unavailable the install still succeeds and voiceovers fall back to Windows SAPI.
+Both installers copy `createv/` into `~/.agents/skills/createv/`, then run the skill's own
+`scripts/install_voice.ps1` / `install_voice.sh`, which:
+
+1. `pip install kittenml soundfile`
+2. `pip install --no-deps kittenml==0.9.9` — the first release that supports `kitten-tts-2-pico`
+3. `pip install misaki num2words spacy` — English G2P deps missing from 0.9.9 metadata
+4. pre-downloads **`KittenML/kitten-tts-2-pico`** (~8 MB) and lists its voices
+
+Total download is ~1 GB (PyTorch + Transformers). If Python/pip is unavailable the
+install still succeeds and voiceovers fall back to Windows SAPI or music-only.
 
 Manual:
 ```bash
@@ -95,9 +101,11 @@ createv-skill/
     │   └── qa-checklist.md
     ├── scripts/
     │   ├── createv.mjs
-    │   ├── kitten_tts.py      # Kitten TTS 2 Pico voiceovers (EN + HI)
-    │   ├── synth_sapi.ps1     # Windows SAPI fallback
-    │   └── mix_audio.py       # music bed + SFX + line placement
+    │   ├── kitten_tts.py       # Kitten TTS 2 Pico voiceovers (EN + HI)
+    │   ├── install_voice.ps1   # installs kittenml + model (Windows)
+    │   ├── install_voice.sh    # installs kittenml + model (macOS/Linux)
+    │   ├── synth_sapi.ps1      # Windows SAPI fallback
+    │   └── mix_audio.py        # music bed + SFX + line placement
     └── template/                # complete Remotion project (1080×1920, 30fps)
         ├── package.json
         ├── tsconfig.json

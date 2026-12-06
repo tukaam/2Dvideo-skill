@@ -12,7 +12,6 @@
     "resolveJsonModule": true,
     "noEmit": true,
     "lib": ["DOM", "ES2018"],
-    "suppressImplicitAnyIndexErrors": true,
     "types": ["node"]
   },
   "include": ["src", "assets"]
