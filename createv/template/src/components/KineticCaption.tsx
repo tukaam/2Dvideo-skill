@@ -2,7 +2,8 @@ import React from "react";
 import { useCurrentFrame } from "remotion";
 
 /**
- * KineticCaption — word-by-word animated bilingual captions (English + Hindi).
+ * KineticCaption — word-by-word animated captions, English on screen.
+ * The Hindi line is carried in the data for the voiceover but is never burned in.
  * Meera = white + pastel yellow/coral highlights; Aryan = white + mint-cyan highlights.
  * Positioned center-lower zone (avoids YouTube Shorts bottom UI + right icons).
  *

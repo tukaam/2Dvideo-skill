@@ -100,25 +100,26 @@ Scene sheet must print each scene's `palette`, `backdrop`, gesture pair and came
 1. Parse the quoted input: pick the **genre** (`--genre` wins, otherwise auto-detect), then extract the hook subject and the contrast/lesson the video lands on. For a pure quote, keep the quote as the hook and explain its bite.
 2. Apply the **absolute** discipline: write a 5-line spec (`spec.md`) — one-sentence promise, target platform, duration (35–40 s), languages (EN + HI), success criteria (renders, loops, captions legible, character motion visible, palettes/backgrounds change, audio present). Do not start building until the spec exists.
 
-### Phase 1 — Hooks & bilingual script (content-skills gate)
+### Phase 1 — Hooks & script (content-skills gate)
 Use **viral-short-form** + **viral-hooks** to produce:
-- Section 1: **5 viral hook options** (≥2 English, ≥2 Hindi/Hinglish). Pick the strongest.
-- Section 2: **English voiceover script** (timestamps + pacing cues).
-- Section 3: **Hindi/Hinglish voiceover script** (natural spoken Hinglish, not textbook Hindi).
+- Section 1: **5 viral hook options** in the voiceover language. Pick the strongest.
+- Section 2: **English subtitle script** (timestamps + pacing cues). This text is burned in, always English.
+- Section 3: **Voiceover script** in the requested language (English by default; natural spoken Hindi/Hinglish when the prompt asks for Hindi).
 - Section 5: **YouTube Shorts tags & hashtags** (EN + HI sets).
-Dialogue is a **fast comedy skit**: `[MEERA]` struggles with the wasteful habit; `[ARYAN]` steps in with his chai cup to reveal the smart, energy-saving shortcut. End with a deadpan loop line that flows back into the hook.
+Dialogue is a **fast comedy skit** that fits the detected genre: `[MEERA]` embodies the problem/myth/old way; `[ARYAN]` steps in with his chai cup and lands the fix. End with a deadpan loop line that flows back into the hook.
 
-Persist to `content/script-en.md` and `content/script-hi.md` (or `content/script.md` with both sections).
+Persist to `content/script.md` (English subtitle lines + the voiceover-language lines).
 
 ### Phase 2 — Treatment, timeline & scene prompt sheet (video-director gate)
 Use **video-director** to convert the script into:
-- A **timeline** in seconds (one beat = 2.5–4 s, 10–12 micro-scenes, total 35–40 s).
+- A **timeline** in seconds (one beat = 4 s, 10 micro-scenes, total 35–40 s).
 - A **scene-by-scene 2D anime prompt sheet**: for every micro-scene output
   1. Timestamp & duration
   2. Voiceover / audio sync (exact line + SFX)
-  3. Camera & motion direction
-  4. Master 2D prompt (Subject + locked character + action + background + lighting/palette + 2D anime style + `9:16 vertical`)
-  5. Negative-prompt guardrails
+  3. Camera & motion direction (`push`/`pull`/`pan`/`handheld`/`static` + gestures)
+  4. Palette + backdrop for this beat (must change scene to scene)
+  5. Master 2D prompt (Subject + locked character + action + background + lighting/palette + 2D anime style + `9:16 vertical`)
+  6. Negative-prompt guardrails
 - Ensure Scene 01 framing is mirrored by the final scene for a seamless loop.
 Persist to `content/scene-sheet.md` and `content/timeline.json`.
 
@@ -190,7 +191,7 @@ Output a folder containing: `video.mp4`, `script.md`, `scene-sheet.md`, `timelin
 
 1. **Section 1 — Viral hooks & titles** (2 EN + 2 HI/Hinglish).
 2. **Section 2 — Voiceover script** in the video's language (English by default; Hindi/Hinglish when asked) with timestamps.
-3. **Section 3 — Scene-by-scene 2D anime prompt sheet** (10–12 scenes).
+3. **Section 3 — Scene-by-scene 2D anime prompt sheet** (10 scenes).
 4. **Section 4 — Shorts tags & hashtags** (EN + HI).
 5. **The rendered vertical MP4** at `out/<slug>/video.mp4` — English subtitles, voiceover in the requested language.
 6. **Optional dual-audio**: `out/<slug>/video_dual_audio.mkv` with both `eng` + `hin` tracks (`--dual-audio`).

@@ -1,6 +1,6 @@
 # Scene-by-Scene 2D Anime Prompt Sheet — Template
 
-Fill one block per micro-scene. 10–12 scenes, 2.5–4 s each, total 35–40 s. Mirror Scene 01 framing in the final scene for a seamless loop.
+Fill one block per micro-scene. 10 scenes, 4 s each, total 35–40 s. Mirror Scene 01 framing in the final scene for a seamless loop.
 
 ---
 

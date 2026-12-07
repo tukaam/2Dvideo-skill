@@ -28,7 +28,7 @@ You get:
 
 1. **Section 1 — Viral hooks & titles** (2 EN + 2 HI)
 2. **Section 2 — Voiceover script** in the video's language (English by default; Hindi when asked) with timestamps
-3. **Section 3 — Scene-by-scene 2D anime prompt sheet** (10–12 scenes)
+3. **Section 3 — Scene-by-scene 2D anime prompt sheet** (10 scenes)
 4. **Section 4 — Shorts tags & hashtags** (EN + HI)
 5. **A rendered `video.mp4`** — 1080×1920, 30 fps, ~40 s, H.264, **English subtitles**, seamless loop, with **Kitten TTS voiceover + lo-fi music + SFX**
 6. **Optional dual-audio** — `--dual-audio` adds `video_dual_audio.mkv` with two selectable tracks tagged `eng` and `hin`

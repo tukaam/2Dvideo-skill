@@ -1,7 +1,7 @@
 {
   "name": "my-2d-channel",
   "version": "1.0.0",
-  "description": "End-to-end 2D video creation platform for YT Shorts / Instagram Reels — bilingual English/Hindi anime-style videos",
+  "description": "End-to-end 2D video creation platform for YT Shorts / Instagram Reels — 2D anime-style vertical videos with English subtitles and language-aware voiceover",
   "private": true,
   "scripts": {
     "start": "remotion studio src/index.tsx",
