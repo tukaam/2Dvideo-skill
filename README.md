@@ -1,15 +1,19 @@
 # /createv — Topic → 2D Anime Short (English subtitles · language-aware voiceover)
 
+**Repo:** <https://github.com/tukaam/2Dvideo-skill>
+
 `/createv` is an agent skill that turns a single quoted topic, quote, story, explainer, myth, listicle, comparison or promo into a finished **vertical 9:16 anime-style short** for YouTube Shorts, Instagram Reels and TikTok — **English subtitles on screen, voiceover in the language you ask for (English by default)** — featuring the recurring locked cast **Aryan & Meera**, animated in every scene and placed in a palette/background that matches the script's mood.
 
-It orchestrates four open-source skill families end-to-end:
+Everything ships inside this repo: the skill instructions, the references, the scaffolder script, the TTS pipeline and a complete Remotion project template. No external skill packs are required.
 
-| Family | Upstream repo | Contributes |
+## How it works
+
+| Stage | What it does | Output |
 |---|---|---|
-| **absolute** | [`dhruvjainin/absolute`](https://github.com/dhruvjainin/absolute) | phase-gated build + quality discipline, audit/verification |
-| **content-skills** | [`vyralcontent/content-skills`](https://github.com/vyralcontent/content-skills) | viral hooks, bilingual script, retention, hashtags |
-| **video-director** | [`win4r/video-director`](https://github.com/win4r/video-director) | treatment, timeline, camera/blocking, scene prompt sheet |
-| **remotion-dev/skills** | [`remotion-dev/skills`](https://github.com/remotion-dev/skills) | the actual Remotion 1080×1920 / 30fps render |
+| **1. Script** | Reads the prompt, picks a genre, and writes a 10-beat script: English subtitle lines plus the voiceover lines in the requested language | `content/script.md` |
+| **2. Scene sheet** | Turns the script into 10 timed micro-scenes, each with its own palette, backdrop, camera move, gestures, expressions, SFX and prompt | `content/scene-sheet.md`, `content/timeline.json` |
+| **3. Render** | Scaffolds a Remotion project from `template/`, builds the voiceover + music bed, renders 1080×1920 at 30 fps and muxes the audio | `out/<slug>/video.mp4` |
+| **4. Verify** | Runs the QA gate: format, duration, English subtitles, locked character design, motion, look changes, loop, audio levels | QA report |
 
 ## Usage
 
@@ -26,12 +30,29 @@ Any input maps to a genre automatically (`explainer`, `comparison`, `listicle`, 
 
 You get:
 
-1. **Section 1 — Viral hooks & titles** (2 EN + 2 HI)
+1. **Section 1 — Viral hooks & titles**
 2. **Section 2 — Voiceover script** in the video's language (English by default; Hindi when asked) with timestamps
 3. **Section 3 — Scene-by-scene 2D anime prompt sheet** (10 scenes)
 4. **Section 4 — Shorts tags & hashtags** (EN + HI)
 5. **A rendered `video.mp4`** — 1080×1920, 30 fps, ~40 s, H.264, **English subtitles**, seamless loop, with **Kitten TTS voiceover + lo-fi music + SFX**
 6. **Optional dual-audio** — `--dual-audio` adds `video_dual_audio.mkv` with two selectable tracks tagged `eng` and `hin`
+
+## The locked cast
+
+Both characters are SVG components rendered frame by frame — they are never redrawn per scene, so they stay identical across every genre, palette and backdrop.
+
+| Character | Entry point | Design |
+|---|---|---|
+| **Aryan** (host) | `template/assets/HeroCharacter.tsx` | Young Indian anime guy (22), messy jet-black hair with soft brown highlights, thin round silver glasses, oversized sage-green utility jacket over a black crew-neck tee, warm white ceramic chai cup |
+| **Meera** | `template/assets/Meera.tsx` | Young Indian anime girl (21), shoulder-length dark wavy hair with a pastel yellow hairclip, expressive dark brown eyes, cream-and-lavender cardigan over a white top |
+
+Non-negotiable motion rules:
+
+- **No static poses** — breathing, weight shift, body sway, plus at least one of walk-in/out, head turn, lean-in, hand gesture, comedic bounce.
+- **Lip/jaw sync** on the speaker's line, blinking on both characters (offset so they never sync), glasses glint on Aryan.
+- **Secondary physics** — hair strands, jacket/cardigan hems and sleeves sway; chai steam curls; sweat-drops fly on panic; sparkles twinkle on wins.
+- **Genre-appropriate 2D VFX** — speed lines, dark comedic aura, sunbeams, chibi burst, impact flash.
+- **Dynamic world** — palette, backdrop, camera move and lighting change per beat while the cast design stays fixed.
 
 ## CLI (works standalone)
 
@@ -52,11 +73,16 @@ node createv/scripts/createv.mjs "your topic in Hindi" --out ./out/demo --render
 node createv/scripts/createv.mjs "your topic" --out ./out/demo --render --frames 0-90
 ```
 
-Flags: `--out <dir>`, `--render`, `--still`, `--frame <n>`, `--frames <a-b>`, `--genre <name>`, `--theme <warm|cool|neon|calm|editorial>`, `--palette <key>`, `--backdrop <key>`, `--lang en|hi`, `--tts auto|kitten|sapi`, `--dual-audio`, `--fps 30`, `--width 1080`, `--height 1920`, `--slug <name>`.
+Flags: `--out <dir>`, `--render`, `--still`, `--frame <n>`, `--frames <a-b>`, `--genre <name>`, `--theme <warm|cool|neon|calm|editorial>`, `--palette <key>`, `--backdrop <studio|room|city|transit|rooftop|space|grid|paper>`, `--lang en|hi`, `--tts auto|kitten|sapi`, `--dual-audio`, `--fps 30`, `--width 1080`, `--height 1920`, `--slug <name>`.
 
 ## Install
 
-The skill lives in `createv/`. Copy it into your global agent skills directory:
+```bash
+git clone https://github.com/tukaam/2Dvideo-skill.git
+cd 2Dvideo-skill
+```
+
+Then copy the skill into your global agent skills directory.
 
 **PowerShell (Windows)**
 ```powershell
@@ -89,7 +115,7 @@ cp -r createv ~/.agents/skills/createv
 ## What's inside
 
 ```
-createv-skill/
+2Dvideo-skill/
 ├── README.md
 ├── LICENSE
 ├── .gitignore
@@ -103,7 +129,7 @@ createv-skill/
     │   ├── scene-sheet-template.md
     │   └── qa-checklist.md
     ├── scripts/
-    │   ├── createv.mjs
+    │   ├── createv.mjs         # scaffolder: genres, scenes, audio, mux, render
     │   ├── kitten_tts.py       # Kitten TTS 2 Pico voiceovers (EN + HI)
     │   ├── install_voice.ps1   # installs kittenml + model (Windows)
     │   ├── install_voice.sh    # installs kittenml + model (macOS/Linux)
@@ -164,21 +190,8 @@ out/video_dual_audio.mkv      → only with --dual-audio (eng + hin tracks)
 ## Verification
 
 The skill includes a QA gate (`references/qa-checklist.md`). A rendered output is only "done" when:
-MP4 exists · 1080×1920 · 30 fps · 35–40 s · **English subtitles in every scene** · locked character designs · hook in first 3 s · loop matches frame 0 · audio non-silent in the requested language · deterministic render.
-
-## Publish to GitHub
-
-This folder is already a git repo with the first commit made. To publish:
-
-```bash
-# option A: GitHub CLI
-gh repo create createv-skill --public --source=. --remote=origin --push
-
-# option B: manual (create the empty repo on github.com first, then)
-git remote add origin https://github.com/<your-user>/createv-skill.git
-git push -u origin main
-```
+MP4 exists · 1080×1920 · 30 fps · 35–40 s · **English subtitles in every scene** · locked character designs · motion visible in every scene · palette/backdrop changes between scenes · hook in first 3 s · loop matches frame 0 · audio non-silent in the requested language · deterministic render.
 
 ## License
 
-MIT — see `LICENSE`. The four upstream skill families keep their own licenses; this repo only references and orchestrates them.
+MIT — see `LICENSE`.
