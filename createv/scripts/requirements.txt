@@ -1,0 +1,17 @@
+# /createv — Python requirements (skill copy)
+#
+# Same file as the repo root `requirements.txt`; kept inside the skill so an
+# installed copy at ~/.agents/skills/createv is self-contained.
+#
+#   python -m pip install -r requirements.txt
+#   python -m pip install --no-deps "kittenml==0.9.9"
+#
+# kittenml is installed separately on purpose: its metadata asks for
+# `misaki>=0.9.4`, which does not exist on PyPI (max 0.7.4), so pip backtracks to
+# kittenml 0.9.7 and that build cannot load kitten-tts-2-pico (KITTEN2_TINY).
+
+soundfile>=0.12.1
+numpy>=1.24
+misaki==0.7.4
+num2words>=0.5.13
+spacy>=3.7

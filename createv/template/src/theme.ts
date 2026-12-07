@@ -61,6 +61,35 @@ export type Gesture = "idle" | "point" | "sip" | "wave" | "shrug" | "hold" | "th
 
 export type Focus = "meera" | "aryan" | "both" | "none";
 
+/** Colour grade applied on top of the whole frame. */
+export type GradeKind = "warm" | "cool" | "neon" | "noir" | "neutral";
+
+/** Particles that hang in the air behind the cast. */
+export type AtmosphereKind = "dust" | "petals" | "rain" | "embers" | "none";
+
+/** Blurred particles that pass in front of the cast. */
+export type ForegroundKind = "bokeh" | "dust" | "sparks" | "none";
+
+/**
+ * Enhancement layer stack. Each scene gets its own values so the air, the
+ * highlights and the colour temperature change with the beat, while the cast
+ * design stays locked.
+ */
+export interface LayerStack {
+  /** depth haze between the world and the cast (0..1) */
+  haze?: number;
+  /** light bloom strength (0..1) */
+  bloom?: number;
+  /** colour grade over the whole frame */
+  grade?: GradeKind;
+  /** drifting particles behind the cast */
+  atmosphere?: AtmosphereKind;
+  /** blurred particles in front of the cast */
+  foreground?: ForegroundKind;
+  /** warm highlight glow (0..1) */
+  halation?: number;
+}
+
 /** Palettes that look good together, used when a genre picks a set. */
 export const PALETTE_SETS: Record<string, PaletteKey[]> = {
   warm: ["sunset", "candy", "sand", "cafe"],

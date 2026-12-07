@@ -2,7 +2,9 @@
 
 **Repo:** <https://github.com/tukaam/2Dvideo-skill>
 
-`/createv` is an agent skill that turns a single quoted topic, quote, story, explainer, myth, listicle, comparison or promo into a finished **vertical 9:16 anime-style short** for YouTube Shorts, Instagram Reels and TikTok — **English subtitles on screen, voiceover in the language you ask for (English by default)** — featuring the recurring locked cast **Aryan & Meera**, animated in every scene and placed in a palette/background that matches the script's mood.
+`/createv` is an agent skill that turns a single quoted topic, quote, story, explainer, myth, listicle, comparison or promo into a finished **vertical 9:16 anime-style video of 60 seconds or longer** for YouTube Shorts, Instagram Reels and TikTok — **English subtitles on screen, voiceover in the language you ask for (English by default)** — featuring the recurring locked cast **Aryan & Meera**, animated in every scene and placed in a palette/background that matches the script's mood.
+
+Every shot is composited through a layered 2D enhancement stack (depth haze → atmosphere → foreground bokeh → bloom → colour grade → vignette → halation → grain) and animated with anime timing rather than CSS easing: an acting beat with anticipation and overshoot, 1-frame smears on fast moves, 2-frame impact frames on punchlines, and an optional on-twos drawing rate for a TV-anime feel.
 
 Everything ships inside this repo: the skill instructions, the references, the scaffolder script, the TTS pipeline and a complete Remotion project template. No external skill packs are required.
 
@@ -10,8 +12,8 @@ Everything ships inside this repo: the skill instructions, the references, the s
 
 | Stage | What it does | Output |
 |---|---|---|
-| **1. Script** | Reads the prompt, picks a genre, and writes a 10-beat script: English subtitle lines plus the voiceover lines in the requested language | `content/script.md` |
-| **2. Scene sheet** | Turns the script into 10 timed micro-scenes, each with its own palette, backdrop, camera move, gestures, expressions, SFX and prompt | `content/scene-sheet.md`, `content/timeline.json` |
+| **1. Script** | Reads the prompt, picks a genre, and writes the story beats: English subtitle lines plus the voiceover lines in the requested language | `content/script.md` |
+| **2. Scene sheet** | Expands the beats into **15+ timed 4 s shots (60 s minimum)** — each with its own palette, backdrop, camera move, gestures, expressions, SFX, timing sheet and layered prompt | `content/scene-sheet.md`, `content/timeline.json` |
 | **3. Render** | Scaffolds a Remotion project from `template/`, builds the voiceover + music bed, renders 1080×1920 at 30 fps and muxes the audio | `out/<slug>/video.mp4` |
 | **4. Verify** | Runs the QA gate: format, duration, English subtitles, locked character design, motion, look changes, loop, audio levels | QA report |
 
@@ -26,15 +28,15 @@ In an agent that has this skill installed:
 /createv "Discipline is choosing what you want most over what you want now"
 ```
 
-Any input maps to a genre automatically (`explainer`, `comparison`, `listicle`, `story`, `myth`, `promo`, `motivation`, `quote`) or with `--genre`. Each of the 10 beats carries its own palette, backdrop, camera move, gesture and expression, so every video looks different while Aryan and Meera stay recognizably the same.
+Any input maps to a genre automatically (`explainer`, `comparison`, `listicle`, `story`, `myth`, `promo`, `motivation`, `quote`) or with `--genre`. The 10 story beats are woven into **15+ shots of 4 s (60 s minimum)**; each shot carries its own palette, backdrop, camera move, gesture and expression, and a repeated beat rotates its look so the same beat never comes back identical.
 
 You get:
 
 1. **Section 1 — Viral hooks & titles**
 2. **Section 2 — Voiceover script** in the video's language (English by default; Hindi when asked) with timestamps
-3. **Section 3 — Scene-by-scene 2D anime prompt sheet** (10 scenes)
+3. **Section 3 — Scene-by-scene 2D anime prompt sheet** (15+ scenes, each with an `L1`–`L11` layer stack)
 4. **Section 4 — Shorts tags & hashtags** (EN + HI)
-5. **A rendered `video.mp4`** — 1080×1920, 30 fps, ~40 s, H.264, **English subtitles**, seamless loop, with **Kitten TTS voiceover + lo-fi music + SFX**
+5. **A rendered `video.mp4`** — 1080×1920, 30 fps, **60 s or longer**, H.264, **English subtitles**, seamless loop, with **Kitten TTS voiceover + lo-fi music + SFX**
 6. **Optional dual-audio** — `--dual-audio` adds `video_dual_audio.mkv` with two selectable tracks tagged `eng` and `hin`
 
 ## The locked cast
@@ -54,6 +56,27 @@ Non-negotiable motion rules:
 - **Genre-appropriate 2D VFX** — speed lines, dark comedic aura, sunbeams, chibi burst, impact flash.
 - **Dynamic world** — palette, backdrop, camera move and lighting change per beat while the cast design stays fixed.
 
+## Quick start (use it directly)
+
+```bash
+git clone https://github.com/tukaam/2Dvideo-skill.git
+cd 2Dvideo-skill
+
+# 1. Node deps for the Remotion template (once)
+cd createv/template && npm install && cd ../..
+
+# 2. Python deps for the voiceover + audio mix (once, optional but recommended)
+python -m pip install -r requirements.txt
+python -m pip install --no-deps "kittenml==0.9.9"
+
+# 3. Make one video: 60 s minimum, English subtitles, English voiceover
+node createv/scripts/createv.mjs "Hard work is overrated when you ignore tools that already exist..." --out ./out/demo --render
+```
+
+Output: `out/demo/video.mp4` (1080×1920, 30 fps, ≥60 s, H.264 + AAC) plus
+`out/demo/content/` with the script, the timed scene sheet and the layer stack for
+every shot.
+
 ## CLI (works standalone)
 
 ```bash
@@ -63,8 +86,11 @@ node createv/scripts/createv.mjs "Hard work is overrated when you ignore tools t
 # generate + render a look-proof still
 node createv/scripts/createv.mjs "your topic" --out ./out/demo --still --frame 45
 
-# full MP4 with English voiceover (default)
+# full MP4 with English voiceover (default) — 60 s
 node createv/scripts/createv.mjs "your topic" --out ./out/demo --render
+
+# longer cut with the cast drawn on twos (TV-anime look)
+node createv/scripts/createv.mjs "your topic" --out ./out/demo --seconds 90 --anim twos --render
 
 # same video but Hindi voiceover (subtitles stay English)
 node createv/scripts/createv.mjs "your topic in Hindi" --out ./out/demo --render
@@ -73,7 +99,7 @@ node createv/scripts/createv.mjs "your topic in Hindi" --out ./out/demo --render
 node createv/scripts/createv.mjs "your topic" --out ./out/demo --render --frames 0-90
 ```
 
-Flags: `--out <dir>`, `--render`, `--still`, `--frame <n>`, `--frames <a-b>`, `--genre <name>`, `--theme <warm|cool|neon|calm|editorial>`, `--palette <key>`, `--backdrop <studio|room|city|transit|rooftop|space|grid|paper>`, `--lang en|hi`, `--tts auto|kitten|sapi`, `--dual-audio`, `--fps 30`, `--width 1080`, `--height 1920`, `--slug <name>`.
+Flags: `--out <dir>`, `--render`, `--still`, `--frame <n>`, `--frames <a-b>`, `--seconds <n>` (minimum length, default 60; 4 s shots so 60 s = 15 shots, 90 s = 22), `--anim smooth|twos|threes|auto` (drawing rate for the cast), `--genre <name>`, `--theme <warm|cool|neon|calm|editorial>`, `--palette <key>`, `--backdrop <studio|room|city|transit|rooftop|space|grid|paper>`, `--lang en|hi`, `--tts auto|kitten|sapi`, `--dual-audio`, `--fps 30`, `--width 1080`, `--height 1920`, `--slug <name>`.
 
 ## Install
 
@@ -99,9 +125,9 @@ Then copy the skill into your global agent skills directory.
 Both installers copy `createv/` into `~/.agents/skills/createv/`, then run the skill's own
 `scripts/install_voice.ps1` / `install_voice.sh`, which:
 
-1. `pip install kittenml soundfile`
+1. `pip install kittenml soundfile` — pulls the dependency tree (PyTorch, Transformers, onnxruntime…)
 2. `pip install --no-deps kittenml==0.9.9` — the first release that supports `kitten-tts-2-pico`
-3. `pip install misaki num2words spacy` — English G2P deps missing from 0.9.9 metadata
+3. `pip install -r requirements.txt` — pins the verified versions (`misaki==0.7.4`, spacy, numpy, soundfile, num2words)
 4. pre-downloads **`KittenML/kitten-tts-2-pico`** (~8 MB) and lists its voices
 
 Total download is ~1 GB (PyTorch + Transformers). If Python/pip is unavailable the
@@ -119,6 +145,7 @@ cp -r createv ~/.agents/skills/createv
 ├── README.md
 ├── LICENSE
 ├── .gitignore
+├── requirements.txt            # Python deps (voiceover + audio mix)
 ├── install.ps1
 ├── install.sh
 └── createv/                     # ← the installable skill
@@ -126,10 +153,12 @@ cp -r createv ~/.agents/skills/createv
     ├── references/
     │   ├── pipeline.md
     │   ├── cast-bible.md
+    │   ├── animation-timing.md  # acting beat, smears, impact frames, layers
     │   ├── scene-sheet-template.md
     │   └── qa-checklist.md
     ├── scripts/
-    │   ├── createv.mjs         # scaffolder: genres, scenes, audio, mux, render
+    │   ├── createv.mjs         # scaffolder: genres, scenes, layers, audio, mux, render
+    │   ├── requirements.txt    # same pins, self-contained for an installed skill
     │   ├── kitten_tts.py       # Kitten TTS 2 Pico voiceovers (EN + HI)
     │   ├── install_voice.ps1   # installs kittenml + model (Windows)
     │   ├── install_voice.sh    # installs kittenml + model (macOS/Linux)
@@ -143,11 +172,16 @@ cp -r createv ~/.agents/skills/createv
         ├── tsconfig.json
         ├── remotion.config.ts
         └── src/
-            ├── theme.ts          # 10 palettes + 8 backdrops + motion types
+            ├── theme.ts          # 10 palettes + 8 backdrops + layer/timing types
+            ├── motion/
+            │   ├── timing.ts     # acting beat, smears, impact gates, drawing rate
+            │   └── motionContext.tsx  # holds the cast to twos/threes
             ├── components/
             │   ├── ChaiActor.tsx  # Aryan SVG: gestures, blink, lip sync, walk-in
             │   ├── Meera.tsx      # Meera SVG: gestures, blink, lip sync, sweat/sparkles
             │   ├── Backdrop.tsx   # animated scenery for every backdrop kind
+            │   ├── Layers.tsx     # haze, atmosphere, foreground, bloom, grade, halation
+            │   ├── Motion.tsx     # entrances, smear, impact frame, trail, whip pan
             │   ├── Vfx.tsx        # speed lines, aura, sunbeams, sparkles, chibi burst
             │   └── KineticCaption.tsx
             └── …
@@ -158,7 +192,9 @@ cp -r createv ~/.agents/skills/createv
 - Node.js ≥ 18
 - Internet on first render (Remotion downloads its Chrome Headless Shell ~130 MB)
 - Approved `esbuild` postinstall (if npm blocks it: `node node_modules/esbuild/install.js`)
-- **Voice**: Python 3.10+ with `pip install kittenml soundfile`, and the `KittenML/kitten-tts-2-pico` model (~8 MB, auto-downloaded). `./install.ps1` / `./install.sh` does this for you.
+- **Python 3.10+** — `pip install -r requirements.txt`, then `pip install "kittenml==0.9.9" --no-deps`
+  and the `KittenML/kitten-tts-2-pico` model (~8 MB, auto-downloaded). `./install.ps1` / `./install.sh` does this for you.
+  The pins live in [`requirements.txt`](requirements.txt) (and `createv/scripts/requirements.txt` for an installed copy).
 - **Audio mixing**: `ffmpeg` on PATH (or Remotion's bundled ffmpeg) + `numpy`.
 - Optional fallback: Windows SAPI voices (built into Windows 10/11) if `kittenml` is missing.
 
@@ -190,7 +226,25 @@ out/video_dual_audio.mkv      → only with --dual-audio (eng + hin tracks)
 ## Verification
 
 The skill includes a QA gate (`references/qa-checklist.md`). A rendered output is only "done" when:
-MP4 exists · 1080×1920 · 30 fps · 35–40 s · **English subtitles in every scene** · locked character designs · motion visible in every scene · palette/backdrop changes between scenes · hook in first 3 s · loop matches frame 0 · audio non-silent in the requested language · deterministic render.
+MP4 exists · 1080×1920 · 30 fps · **60 s or longer** · **English subtitles in every scene** · locked character designs · motion visible in every scene · palette/backdrop changes between scenes · acting beat in every shot (anticipation → overshoot → settle) · any smear or impact frame lasts 1–2 frames only · hook in first 3 s · loop matches frame 0 · audio non-silent in the requested language · deterministic render.
+
+The gate is not a formality: extract the frames (impact frame, whip-in head, mid-shot, loop seam) and look at them. A video only counts as delivered once the frames match this list.
+
+## Craft credits
+
+The timing rules in `createv/references/animation-timing.md` were read from the open
+motion-graphics community, not invented here. None of these are runtime
+dependencies — this repo ships its own implementations:
+
+- `remotion-dev/skills` — frame-driven motion rules (no linear interpolation,
+  stagger, exits faster than entrances, layer stack, verify by inspecting frames).
+- `iart-ai/motion-skills` / `iart-ai/motion-design-skills` — the deliver-and-verify
+  loop (render → freeze frames → inspect → fix → re-render).
+- `seanwinslow28/code-brain` → `2d-animation-principles` — the acting-beat pattern,
+  the 24 fps duration table, and the smear taxonomy (including "a smear held longer
+  than 1–2 frames looks like a mutation").
+- `tinyfly` cartoon-acting docs and `canmom.art/animation/smears` — anticipation,
+  overshoot/settle, overlap, moving holds, drawing on twos, smear/impact frames.
 
 ## License
 

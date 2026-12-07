@@ -6,8 +6,19 @@ Run after the master render. Report only what you measured or opened.
 - [ ] MP4 exists at `out/<slug>/video.mp4` and is non-empty (> 500 KB).
 - [ ] Resolution exactly **1080×1920**.
 - [ ] Frame rate **30 fps**.
-- [ ] Duration **35–40 s**.
+- [ ] Duration **≥ 60 s** (60 s = 15 shots; 90 s = 22 shots).
 - [ ] Codec **H.264 / yuv420p**.
+
+## Layer stack & timing
+- [ ] Every scene has a layer stack: depth haze + atmosphere + foreground + bloom + grade + halation visible in the config.
+- [ ] Consecutive scenes do not repeat the same palette **and** backdrop combination.
+- [ ] Cast is animated with an acting beat (anticipation visible before the move, settle after it) — not a linear slide.
+- [ ] Any smear frame exists for **1–2 frames only** (a smear held longer looks like a mutated shape).
+- [ ] Any impact frame exists for **1–2 frames only**, and its focus lines start outside the character silhouette (no lines across faces).
+- [ ] Whip-in (when used) is 4–6 frames and does not empty the stage.
+- [ ] No dead-still hold anywhere: a long pose still drifts/breathes.
+- [ ] Drawing rate matches the request (`--anim`), and lip-sync still reads at the chosen rate.
+- [ ] Frames inspected: the impact frame, the first frame of a whip-in, a mid-shot, and the loop seam.
 
 ## Content
 - [ ] **English captions** appear in every scene (Hindi audio never removes the English line; no Hindi-only frames).

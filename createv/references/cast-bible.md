@@ -27,6 +27,11 @@ Paste relevant character block verbatim into every scene prompt. Change only act
 
 Both components are SVG, fully frame-driven (no CSS animation, no random seeds): breathing + sway, blink (offset between the two), head turns, jaw/lip movement while speaking, 7 hand gestures (`idle`, `point`, `sip`, `wave`, `shrug`, `hold`, `think`), walk-in/out with step bob, hair/cardigan/jacket hem sway, chai steam, sweat-drops and sparkles. The scene passes `expression`, `gesture`, `speaking`, `enter` and position; the artist never redraws the cast per scene.
 
+Two things sit *around* the cast rather than inside it:
+
+- **`src/motion/motionContext.tsx`** — the characters read `useSteppedFrame()` instead of `useCurrentFrame()`, so a scene can hold the whole cast to `--anim twos` (15 drawings/s) or `threes` (10 drawings/s) without any character code changing.
+- **`src/components/Motion.tsx`** — `Smear` stretches the cast for exactly 1 frame on the fastest part of a move, `ImpactFrame` adds the 1–2 frame invert + focus-line punctuation, `WhipIn` pans the shot in over 6 frames. All of it is gated by `src/motion/timing.ts`, which also supplies the acting beat (anticipation → action → overshoot → settle) used per shot.
+
 ## Aesthetic (every scene)
 
 90s retro anime + Makoto Shinkai lighting; crisp cel-shaded 2D lineart; soft volumetric light beams; vibrant pastel/neon contrast; subtle film grain; expressive anime faces; clean **9:16 vertical** framing.

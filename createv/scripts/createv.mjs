@@ -7,15 +7,16 @@
  *                                         [--frames <n>] [--fps 30]
  *                                         [--width 1080] [--height 1920]
  *                                         [--lang en|hi] [--tts auto|kitten|sapi]
- *                                         [--dual-audio]
+ *                                         [--dual-audio] [--seconds 60]
  *
  * What it does (deterministic, no network for content):
- *   1. Parses the topic into TOPIC (wasteful habit) + SMART ALTERNATIVE.
+ *   1. Parses the topic into a story brief and picks a genre (or takes --genre).
  *   2. Writes content/script.md  (Aryan & Meera banter; English subtitles).
- *   3. Writes content/scene-sheet.md (10 micro-scenes, 35-40s).
+ *   3. Writes content/scene-sheet.md (4 s shots, 60 s+ total, layered prompts,
+ *      per-shot timing sheet).
  *   4. Writes content/timeline.json + content/tasks.json.
  *   5. Scaffolds a complete Remotion project from ./template into <out>/.
- *   6. Generates src/scenesConfig.ts with English captions.
+ *   6. Generates src/scenesConfig.ts with English captions + the layer stack.
  *   7. Builds the voiceover with Kitten TTS 2 Pico (SAPI fallback), muxes audio.
  *   8. Optionally renders a still and/or the MP4.
  *
@@ -57,7 +58,7 @@ const argv = parseArgs(process.argv.slice(2));
 const topicRaw = argv._.join(" ").trim();
 if (!topicRaw) {
   console.error(
-    'Usage: node scripts/createv.mjs "<TOPIC>" [--out <dir>] [--render] [--still] [--frames <n>]'
+    'Usage: node scripts/createv.mjs "<TOPIC>" [--out <dir>] [--render] [--still] [--frames <n>] [--seconds 60] [--genre <name>] [--anim smooth|twos|threes|auto]'
   );
   process.exit(1);
 }
@@ -408,6 +409,100 @@ const SHOT = {
 
 const NEGATIVE = "no 3D CGI, no distorted hands, no extra limbs, no blurry lineart, no realistic photo";
 
+/* ------------------------------------------------------- look rotation */
+/* Used when a beat repeats in a longer cut, so palette / backdrop / camera
+   never come back identical. */
+const PALETTE_CYCLE = ["sunset", "pastel", "midnight", "cyber", "monsoon", "cafe", "forest", "candy", "sand", "mono"];
+const BACKDROP_CYCLE = ["studio", "room", "city", "transit", "rooftop", "space", "grid", "paper"];
+const CAMERA_CYCLE = ["push", "pull", "pan-left", "pan-right", "handheld"];
+
+const GRADE_BY_PALETTE = {
+  sunset: "warm", candy: "warm", sand: "warm", cafe: "warm",
+  pastel: "cool", midnight: "cool", monsoon: "cool", forest: "cool",
+  cyber: "neon", mono: "noir",
+};
+
+const ROLE_NAMES = {
+  hook: "THE HOOK", hard: "THE HARD WAY", cost: "THE COST", pause: "THE PAUSE",
+  shift: "THE SHIFT", win: "THE WIN", proof: "THE PROOF", scale: "THE SCALE",
+  count: "THE COUNTDOWN", loop: "THE LOOP", truth: "THE TRUTH",
+  demo: "THE DEMO", ask: "THE ASK",
+};
+
+/**
+ * Bridge beats. A 60 s cut keeps the ten story beats but needs more shots than a
+ * ten-beat arc provides, so these 4 s beats are woven between them. Each one is a
+ * real beat with its own palette, backdrop, camera move and particle layer.
+ */
+const BRIDGES = [
+  { role: "cost",  line: "And it compounds every single week you wait." },
+  { role: "pause", line: "No new app, no new gear, no new course." },
+  { role: "truth", line: "The fix never needed more effort. Just order." },
+  { role: "win",   line: "Same result, half the friction, every time." },
+  { role: "scale", line: "Now imagine a hundred people running it." },
+  { role: "demo",  line: "One small step, repeated until it is boring." },
+  { role: "proof", line: "You can measure the difference by Friday." },
+  { role: "cost",  line: "The gap grows quietly while you wait." },
+  { role: "ask",   line: "So which one thing would you drop today?" },
+  { role: "shift", line: "That single switch is the whole trick." },
+];
+
+/** Colour grade / particles / haze for one beat. */
+function layersFor(paletteKey, role, backdrop) {  const grade = GRADE_BY_PALETTE[paletteKey] || "neutral";
+  const atmosphere =
+    role === "cost" ? "rain" :
+    role === "win" || role === "proof" || role === "loop" ? "petals" :
+    paletteKey === "cyber" ? "embers" :
+    "dust";
+  const foreground =
+    role === "hook" || role === "count" ? "sparks" :
+    ["pastel", "candy", "sunset", "sand"].includes(paletteKey) ? "bokeh" : "dust";
+  const haze = ["city", "space", "transit"].includes(backdrop) ? 0.55 : 0.3;
+  const bloom = ["hook", "win", "proof", "loop"].includes(role) ? 0.6 : 0.4;
+  const halation = grade === "warm" ? 0.38 : 0.24;
+  return { haze, bloom, grade, atmosphere, foreground, halation };
+}
+
+/**
+ * Animation timing for a beat.
+ *
+ * Borrowed from hand-drawn practice (see references/animation-timing.md):
+ * action lands at ~34% of the shot so there is setup before it and a readable
+ * hold after it; impact punctuation is 2 frames; a whip pan is 6 frames.
+ */
+const IMPACT_ROLES = ["hook", "count", "win", "truth", "loop", "proof"];
+const WHIP_ROLES = ["hook", "count", "win", "shift", "demo", "loop"];
+const DRAWING_RATES = { smooth: 1, twos: 2, threes: 3 };
+/** Genres that read better as limited animation (fewer drawings per second). */
+const AUTO_ANIM = { story: 2, myth: 2, motivation: 2, quote: 3, listicle: 2 };
+
+function drawingRateFor(anim, genreKey) {
+  const want = anim || "smooth";
+  if (want === "auto") return AUTO_ANIM[genreKey] || 1;
+  return DRAWING_RATES[want] || 1;
+}
+
+/**
+ * The prompt is built as a stack of layers instead of one run-on sentence, so
+ * every pass — world, depth, air, light, grade, staging, timing — is explicit and
+ * can be reused by a still generator or read by a human.
+ */
+function promptLayers({ beat, role, paletteKey, backdrop, cameraMove, focus, gestureA, gestureM, aryanExpression, meeraExpression, layers, timing }) {
+  return [
+    `L1 SUBJECT — ${beat} (beat: ${role}).`,
+    `L2 CAST LOCK — Aryan: young Indian anime guy (22), messy jet-black hair with soft brown highlights, thin round silver glasses, oversized sage-green utility jacket over a black crew-neck tee, warm white ceramic chai cup. Meera: young Indian anime girl (21), shoulder-length dark wavy hair with a pastel-yellow hairclip, expressive dark-brown eyes, cream-and-lavender cardigan over a white top.`,
+    `L3 WORLD — ${backdrop} set in the ${paletteKey} palette, 90s retro anime with Makoto Shinkai lighting, crisp cel-shaded lineart.`,
+    `L4 DEPTH — depth haze at ${layers.haze} behind the cast, parallax on a ${cameraMove} camera.`,
+    `L5 ATMOSPHERE — ${layers.atmosphere} particles drifting through the air.`,
+    `L6 FOREGROUND — blurred ${layers.foreground} passing in front of the lens.`,
+    `L7 LIGHT — bloom ${layers.bloom}, halation ${layers.halation}, rim light from the palette accent.`,
+    `L8 GRADE — ${layers.grade} grade, vignette, 5% film grain.`,
+    `L9 STAGING — ${focus} in frame, Aryan ${aryanExpression} gesture ${gestureA}, Meera ${meeraExpression} gesture ${gestureM}.`,
+    `L10 TIMING — ${timing.drawingRate === 1 ? "on ones (full frame rate)" : `drawn on ${timing.drawingRate === 2 ? "twos" : "threes"} (${Math.round(30 / timing.drawingRate)} drawings/s)`}; ${timing.anticipationFrames}f anticipation, ${timing.actionFrames}f action, ${Math.round(timing.overshoot * 100)}% overshoot, ${timing.settleFrames}f settle; action lands at ${Math.round(timing.hitAt * 100)}% of the shot${timing.impact ? "; 2-frame impact frame (invert + focus lines)" : ""}${timing.whipIn ? "; 6-frame whip-pan entrance with motion blur" : ""}.`,
+    `L11 NEGATIVE — ${NEGATIVE}.`,
+  ];
+}
+
 /** Fill {placeholders} in a beat line from the topic context. */
 function fillLine(line, ctx) {
   return line
@@ -433,20 +528,116 @@ function buildScenes(topic, opts = {}) {
 
   const themeSet = opts.theme && PALETTE_SETS[opts.theme] ? PALETTE_SETS[opts.theme] : null;
 
-  const scenes = genre.roles.map((role, i) => {
+  /* Shorts are 60 s minimum. Shots stay 4 s, so a 60 s cut is 15 shots: the ten
+     story beats plus five bridge beats woven between them. */
+  const shotSeconds = 4;
+  const totalSeconds = Math.max(60, Math.round(opts.seconds || 60));
+  const shotCount = Math.max(genre.roles.length, Math.round(totalSeconds / shotSeconds));
+
+  const storyBeats = genre.roles.map((role, i) => ({
+    role,
+    line: fillLine(genre.lines[i] || "", ctx),
+    name: genre.names[i] || ROLE_NAMES[role] || "THE BEAT",
+  }));
+
+  const extraCount = Math.max(0, shotCount - storyBeats.length);
+  const bridges = Array.from({ length: extraCount }).map((_, k) => {
+    const b = BRIDGES[k % BRIDGES.length];
+    return {
+      role: b.role,
+      line: b.line,
+      name: ROLE_NAMES[b.role] || "THE BEAT",
+      after: Math.round(((k + 1) * storyBeats.length) / (extraCount + 1)) - 1,
+    };
+  });
+
+  const plan = [];
+  storyBeats.forEach((beat, i) => {
+    plan.push(beat);
+    bridges.filter((b) => b.after === i).forEach((b) => plan.push(b));
+  });
+
+  const seenRoles = new Map();
+
+  const scenes = plan.map((beat, i) => {
+    const role = beat.role;
     const look = LOOKS[role] || LOOKS.shift;
     const shot = SHOT[role] || SHOT.shift;
-    const durationSeconds = 4;
-    const startSeconds = i * durationSeconds;
-    const raw = fillLine(genre.lines[i] || "", ctx);
-    const paletteKey = opts.palette || (themeSet ? themeSet[i % themeSet.length] : look.palette);
+
+    /* LOOKS only fills the fields that matter for that beat, so normalise here
+       — a prompt layer must never print "undefined". */
+    const gestureA = look.gA ?? "sip";
+    const gestureM = look.gM ?? "idle";
+    const aryanExpression = look.aExpr ?? "calm";
+    const meeraExpression = look.mExpr ?? "focused";
+    const durationSeconds = shotSeconds;
+    const startSeconds = i * shotSeconds;
+
+    /* A repeated beat rotates palette, backdrop and camera so a 60 s cut never
+       shows the same frame twice. */
+    const seen = seenRoles.get(role) || 0;
+    seenRoles.set(role, seen + 1);
+
+    let paletteKey = opts.palette || (themeSet ? themeSet[i % themeSet.length] : look.palette);
+    let backdrop = opts.backdrop || look.backdrop;
+    let cameraMove = look.cameraMove;
+    if (seen > 0) {
+      if (!opts.palette) {
+        const at = PALETTE_CYCLE.indexOf(paletteKey);
+        paletteKey = PALETTE_CYCLE[(at + 3 * seen) % PALETTE_CYCLE.length];
+      }
+      if (!opts.backdrop) {
+        const at = BACKDROP_CYCLE.indexOf(backdrop);
+        backdrop = BACKDROP_CYCLE[(at + 2 * seen) % BACKDROP_CYCLE.length];
+      }
+      cameraMove = CAMERA_CYCLE[(CAMERA_CYCLE.indexOf(cameraMove) + seen) % CAMERA_CYCLE.length];
+    }
+
+    const layers = layersFor(paletteKey, role, backdrop);
+
+    /* Timing sheet for this shot — drives the prompt layer AND the renderer. */
+    const drawingRate = drawingRateFor(opts.anim, genreKey);
+    const timing = {
+      drawingRate,
+      hitAt: 0.34,
+      impact: IMPACT_ROLES.includes(role),
+      whipIn: WHIP_ROLES.includes(role) && i > 0,
+      anticipationFrames: 4,
+      actionFrames: 8,
+      settleFrames: 5,
+      overshoot: 0.08,
+    };
+
+    const layerStack = promptLayers({
+      beat: beat.name,
+      role,
+      paletteKey,
+      backdrop,
+      cameraMove,
+      focus: look.focus,
+      gestureA,
+      gestureM,
+      aryanExpression,
+      meeraExpression,
+      layers,
+      timing,
+    });
+
+    const label =
+      seen > 0 ? undefined
+        : genreKey === "myth" && role === "hook" ? "MYTH"
+        : genreKey === "myth" && role === "truth" ? "TRUTH"
+        : genreKey === "comparison" && role === "hard" ? "THE OLD WAY"
+        : genreKey === "comparison" && role === "shift" ? "THE FIX"
+        : genreKey === "listicle" && role === "hard" ? "MISTAKE"
+        : undefined;
 
     return {
       id: `Scene${String(i + 1).padStart(2, "0")}`,
-      name: genre.names[i] || role.toUpperCase(),
+      name: beat.name,
       startSeconds,
       durationSeconds,
-      voEn: composeLine([raw], durationSeconds),
+      voEn: composeLine([beat.line], durationSeconds),
       voHi: fitLine(ROLES_HI[role] || "स्मार्ट तरीका अपनाओ।", durationSeconds, 0.2),
       speaker: look.focus === "meera" ? "MEERA" : look.focus === "aryan" ? "ARYAN" : i % 2 === 0 ? "MEERA" : "ARYAN",
       captionColor: look.focus === "meera" ? "pastel-yellow" : "mint-cyan",
@@ -454,23 +645,24 @@ function buildScenes(topic, opts = {}) {
       camera: shot.camera,
       prompt: shot.prompt,
       negativePrompt: NEGATIVE,
+      layerStack,
 
       // visual direction
       palette: paletteKey,
-      backdrop: opts.backdrop || look.backdrop,
-      cameraMove: look.cameraMove,
+      backdrop,
+      cameraMove,
       focus: look.focus,
-      gestureA: look.gA,
-      gestureM: look.gM,
-      aryanExpression: look.aExpr,
-      meeraExpression: look.mExpr,
+      gestureA,
+      gestureM,
+      aryanExpression,
+      meeraExpression,
+      layers,
+      drawingRate,
+      hitAt: timing.hitAt,
+      impact: timing.impact,
+      whipIn: timing.whipIn,
       role,
-      label: genreKey === "myth" && i === 0 ? "MYTH"
-        : genreKey === "myth" && i === 1 ? "TRUTH"
-        : genreKey === "comparison" && i === 1 ? "THE OLD WAY"
-        : genreKey === "comparison" && i === 4 ? "THE FIX"
-        : genreKey === "listicle" && i === 2 ? "MISTAKE"
-        : undefined,
+      label,
       genre: genreKey,
     };
   });
@@ -543,6 +735,19 @@ export interface SceneEntry {
   label?: string;
   genre?: string;
   role?: string;
+  layerStack?: string[];
+  drawingRate?: 1 | 2 | 3;
+  hitAt?: number;
+  impact?: boolean;
+  whipIn?: boolean;
+  layers?: {
+    haze?: number;
+    bloom?: number;
+    grade?: "warm" | "cool" | "neon" | "noir" | "neutral";
+    atmosphere?: "dust" | "petals" | "rain" | "embers" | "none";
+    foreground?: "bokeh" | "dust" | "sparks" | "none";
+    halation?: number;
+  };
 }
 
 export const SCENES: SceneEntry[] = ${scenesJson};
@@ -610,8 +815,11 @@ function buildSceneSheetMd(scenes) {
     return `### ${s.id}: ${s.name} (${startM}:${startS}–${endM}:${endS} | ${s.durationSeconds}.0s)
 - **Voiceover / Audio Sync:** [${s.speaker}] ${s.voEn} / ${s.voHi} — *${s.sfx}*
 - **Camera & Motion:** ${s.camera} · ${s.cameraMove ?? "push"} · ${s.focus ?? "both"} in frame
+- **Timing:** ${s.drawingRate === 2 ? "on twos (15 drawings/s)" : s.drawingRate === 3 ? "on threes (10 drawings/s)" : "on ones (30 drawings/s)"} · action lands at ${Math.round((s.hitAt ?? 0.34) * 100)}% of the shot${s.impact ? " · 2-frame impact frame" : ""}${s.whipIn ? " · 6-frame whip-pan in" : ""}
 - **Look:** palette \`${s.palette ?? "sunset"}\` · backdrop \`${s.backdrop ?? "studio"}\` · gesture ${s.gestureM ?? "idle"}/${s.gestureA ?? "idle"}${s.label ? ` · label "${s.label}"` : ""}
 - **Master 2D Prompt:** ${s.prompt}
+- **Enhancement Layers (stack):**
+${(s.layerStack ?? []).map((l) => `  - ${l}`).join("\n") || "  - (none)"}
 - **Negative Prompt:** ${s.negativePrompt}
 `;
   });
@@ -649,21 +857,24 @@ function ttsFor(scene, ctx) {
   // English spoken text MUST be the same string that is burned in as a
   // caption, otherwise the voiceover and the subtitles drift apart.
   const roman = {
-    Scene01: "Mehnat overrated hai agar aap maujood tools bhool jaayein.",
-    Scene02: "Har din wahi manual mehnat, wahi thakaan.",
-    Scene03: "Sau log wahi bekaar galti dohraate hain.",
-    Scene04: "Bas. Pehle chai, phir plan.",
-    Scene05: "Jo pehle se hai wahi istemaal karo. Smart bano.",
-    Scene06: "Ghante, paise aur shaanti, sab bachao.",
-    Scene07: "Graahkon ko tez, saaf nateeje milte hain.",
-    Scene08: "Saajha tools. Kam barbaadi, zyada oorja.",
-    Scene09: "Kuch second bache. Tool hi hero hai!",
-    Scene10: "Agli baar mehnat mat karo. Jo hai wahi istemaal karo.",
+    hook: "Mehnat overrated hai agar aap maujood tools bhool jaayein.",
+    hard: "Har din wahi manual mehnat, wahi thakaan.",
+    cost: "Sau log wahi bekaar galti dohraate hain.",
+    pause: "Bas. Pehle chai, phir plan.",
+    shift: "Jo pehle se hai wahi istemaal karo. Smart bano.",
+    win: "Ghante, paise aur shaanti, sab bachao.",
+    proof: "Graahkon ko tez, saaf nateeje milte hain.",
+    scale: "Saajha tools. Kam barbaadi, zyada oorja.",
+    count: "Kuch second bache. Tool hi hero hai!",
+    loop: "Agli baar mehnat mat karo. Jo hai wahi istemaal karo.",
+    truth: "Sach ye hai, aur ye kaam karta hai.",
+    demo: "Ek step, aur saaf nateeja.",
+    ask: "Aap kya karoge?",
   };
   return {
     en: scene.voEn,
     hi: scene.voHi,
-    hiRoman: roman[scene.id] || "Smart kaam karo, mehnat nahi.",
+    hiRoman: roman[scene.role] || roman.loop,
   };
 }
 
@@ -883,6 +1094,8 @@ const scenes = buildScenes(topic, {
   theme: argv.flags.theme,
   palette: argv.flags.palette,
   backdrop: argv.flags.backdrop,
+  seconds: Number(argv.flags.seconds) || 60,
+  anim: argv.flags.anim || "smooth",
 });
 const meta = { topic, genre: scenes[0]?.genre };
 

@@ -1,10 +1,10 @@
 import React from "react";
 import { AbsoluteFill, useCurrentFrame } from "remotion";
-import { SCENES } from "../scenesConfig";
+import { FPS, SCENES } from "../scenesConfig";
 import { Scene } from "../scenes/Scene";
 
 /**
- * VideoComposition — renders the full 35–40s YouTube Short.
+ * VideoComposition — renders the full vertical cut (60 s by default).
  *
  * A single composition with one global frame counter. On each frame we pick
  * the micro-scene whose [start, end) window contains the current frame and
@@ -16,8 +16,8 @@ export const VideoComposition: React.FC = () => {
 
   const current =
     SCENES.find((s) => {
-      const start = s.startSeconds * 30;
-      const end = start + s.durationSeconds * 30;
+      const start = s.startSeconds * FPS;
+      const end = start + s.durationSeconds * FPS;
       return frame >= start && frame < end;
     }) ?? SCENES[SCENES.length - 1];
 

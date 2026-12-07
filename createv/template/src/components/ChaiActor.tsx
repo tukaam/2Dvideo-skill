@@ -1,5 +1,5 @@
 import React from "react";
-import { useCurrentFrame } from "remotion";
+import { useSteppedFrame } from "../motion/motionContext";
 import type { Gesture } from "../theme";
 
 /**
@@ -72,7 +72,7 @@ export const ChaiActor: React.FC<ChaiActorProps> = ({
   enter = 1,
   exit = 0,
 }) => {
-  const frame = useCurrentFrame();
+  const frame = useSteppedFrame();
 
   /* ---------------------------------------------------------- idle life */
   const breath = Math.sin(frame / 18) * 3.2;

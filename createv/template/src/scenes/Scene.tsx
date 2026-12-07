@@ -1,12 +1,17 @@
 import React from "react";
 import { useCurrentFrame } from "remotion";
 import { SCENES, getSceneFrameRange } from "../scenesConfig";
-import type { CameraMove, Focus, Gesture, PaletteKey } from "../theme";
+import type { CameraMove, Focus, Gesture, LayerStack, PaletteKey } from "../theme";
 import { palette as getPalette } from "../theme";
 import { Backdrop } from "../components/Backdrop";
 import { HeroCharacter } from "../../assets/HeroCharacter";
 import { Meera } from "../../assets/Meera";
 import { KineticCaption } from "../components/KineticCaption";
+import { Atmosphere, ColorGrade, DepthHaze, Foreground, Halation, LightBloom } from "../components/Layers";
+import { ImpactFrame, Smear, WhipIn } from "../components/Motion";
+import { DrawingRateProvider } from "../motion/motionContext";
+import { hitFrameFor } from "../motion/timing";
+import type { DrawingRate } from "../motion/timing";
 import {
   SpeedLines,
   VignetteGlow,
@@ -53,6 +58,32 @@ export const Scene: React.FC<SceneProps> = ({ sceneId }) => {
 
   const cast = castFor(focus, (entry as ExtraScene).aryanExpression, (entry as ExtraScene).meeraExpression, progress);
 
+  /* Enhancement layer stack — per-scene air, highlights and colour temperature.
+     Defaults are derived from the palette so a hand-written config still works. */
+  const stack: LayerStack = (entry as ExtraScene).layers ?? {};
+  const haze = stack.haze ?? 0.32;
+  const bloom = stack.bloom ?? (theme.dark ? 0.34 : 0.46);
+  const grade = stack.grade ?? (theme.dark ? "cool" : "warm");
+  const halation = stack.halation ?? 0.28;
+  const atmosphere = stack.atmosphere ?? "dust";
+  const foreground = stack.foreground ?? "bokeh";
+
+  /* ── anime timing ───────────────────────────────────────────────────────
+     Every shot gets one acting beat: a wind-up, an action that overshoots and
+     settles, a 1-frame smear on the fastest part of the move, and (on impact
+     beats) a 1–2 frame impact frame. All of it is frame-driven and local to the
+     shot, so a cut never inherits the previous beat's state. */
+  const extra = entry as ExtraScene;
+  const localFrame = frame - start;
+  const hit = hitFrameFor(duration, extra.hitAt ?? 0.34);
+  const impact = extra.impact ?? ["hook", "count", "win", "truth", "loop"].includes(role);
+  const drawingRate: DrawingRate = extra.drawingRate ?? 1;
+  const whip =
+    (extra.whipIn ?? ["hook", "count", "win", "shift", "demo", "loop"].includes(role)) &&
+    entry.id !== SCENES[0].id;
+  const smearDir: 1 | -1 = role === "cost" || role === "hard" ? -1 : 1;
+  const smearTravel = role === "count" || role === "hook" ? 110 : 72;
+
   /* Mood-driven 2D VFX: every beat gets effects that fit the emotion, while
      the locked cast design never changes. */
   const moodIn = Math.min(1, progress / 0.12);
@@ -69,15 +100,19 @@ export const Scene: React.FC<SceneProps> = ({ sceneId }) => {
   return (
     <div style={{ position: "absolute", inset: 0, overflow: "hidden", background: theme.from }}>
       {/* ── stage: background + decor + characters move with the camera ── */}
-      <div
-        style={{
-          position: "absolute",
-          inset: 0,
-          transform: cam.transform,
-          transformOrigin: cam.origin,
-        }}
-      >
+      <WhipIn frame={whip ? localFrame : 999} duration={6} dir={smearDir}>
+        <div
+          style={{
+            position: "absolute",
+            inset: 0,
+            transform: cam.transform,
+            transformOrigin: cam.origin,
+          }}
+        >
         <Backdrop kind={backdrop} palette={theme} progress={progress} />
+
+        {/* L1 — depth haze separates the world from the cast */}
+        <DepthHaze palette={theme} strength={haze} />
 
         {/* cozy sunbeams / dramatic aura behind the cast */}
         {cozyBeat && <SunBeams color={theme.highlight} intensity={0.3 * moodIn} />}
@@ -97,39 +132,67 @@ export const Scene: React.FC<SceneProps> = ({ sceneId }) => {
         {cast.aryanExpression === "chibi" && <ChibiBurst color={theme.highlight} />}
 
         {cast.meera && (
-          <div style={{ position: "absolute", inset: 0, transform: `translateX(${-cam.parallax * 0.6}px)` }}>
-            <Meera
-              expression={cast.meeraExpression}
-              gesture={gestureM}
-              x={cast.meeraX}
-              y={cast.meeraY}
-              size={cast.meeraSize}
-              flip={cast.meeraFlip}
-              speaking={entry.speaker === "MEERA"}
-              enter={enter}
-            />
-          </div>
+          <DrawingRateProvider rate={drawingRate}>
+            <Smear frame={localFrame} hit={hit} dir={smearDir} travel={smearTravel} len={1}>
+              <div style={{ position: "absolute", inset: 0, transform: `translateX(${-cam.parallax * 0.6}px)` }}>
+                <Meera
+                  expression={cast.meeraExpression}
+                  gesture={gestureM}
+                  x={cast.meeraX}
+                  y={cast.meeraY}
+                  size={cast.meeraSize}
+                  flip={cast.meeraFlip}
+                  speaking={entry.speaker === "MEERA"}
+                  enter={enter}
+                />
+              </div>
+            </Smear>
+          </DrawingRateProvider>
         )}
         {cast.aryan && (
-          <div style={{ position: "absolute", inset: 0, transform: `translateX(${-cam.parallax * 0.4}px)` }}>
-            <HeroCharacter
-              expression={cast.aryanExpression}
-              gesture={gestureA}
-              x={cast.aryanX}
-              y={cast.aryanY}
-              size={cast.aryanSize}
-              withCup={cast.aryanCup && cupInHand}
-              speaking={entry.speaker === "ARYAN"}
-              enter={enter}
-            />
-          </div>
+          <DrawingRateProvider rate={drawingRate}>
+            <Smear frame={localFrame} hit={hit} dir={smearDir} travel={smearTravel} len={1}>
+              <div style={{ position: "absolute", inset: 0, transform: `translateX(${-cam.parallax * 0.4}px)` }}>
+                <HeroCharacter
+                  expression={cast.aryanExpression}
+                  gesture={gestureA}
+                  x={cast.aryanX}
+                  y={cast.aryanY}
+                  size={cast.aryanSize}
+                  withCup={cast.aryanCup && cupInHand}
+                  speaking={entry.speaker === "ARYAN"}
+                  enter={enter}
+                />
+              </div>
+            </Smear>
+          </DrawingRateProvider>
         )}
 
         {/* success sparkles float above the cast */}
         {happyBeat && <AnimeSparkles count={12} color={theme.highlight} strength={0.85 * moodIn} />}
-      </div>
 
+        {/* L5/L6 — air in front of the cast: bokeh + drifting particles */}
+        <Foreground kind={foreground} color={theme.highlight} strength={0.42 * moodIn} />
+        <Atmosphere kind={atmosphere} color={theme.highlight} strength={0.5} />
+        </div>
+      </WhipIn>
+
+      {/* the 1–2 frame impact punctuation on the beat's hit frame */}
+      {impact && (
+        <ImpactFrame
+          frame={localFrame}
+          hit={hit}
+          len={2}
+          color={theme.dark ? "#ffffff" : "#1b1b2f"}
+          invert={theme.dark}
+        />
+      )}
+
+      {/* L7/L8 — lens stack: bloom, colour grade, halation */}
+      <LightBloom palette={theme} strength={bloom} progress={progress} />
+      <ColorGrade kind={grade} dark={theme.dark} strength={0.5} />
       <VignetteGlow strength={0.3} />
+      <Halation color={theme.highlight} strength={halation} />
 
       {/* Loop flash: Scene01 opens and the last scene closes on a white flash so
           the hard cut back to frame 0 reads as a seamless loop. */}
@@ -224,6 +287,18 @@ type ExtraScene = {
   label?: string;
   /** narrative beat: hook | hard | cost | pause | shift | win | proof | scale | count | loop | truth | demo | ask */
   role?: string;
+  /** enhancement layer stack for this beat */
+  layers?: LayerStack;
+  /** human-readable layer stack that produced `prompt` */
+  layerStack?: string[];
+  /** 1 = every frame, 2 = on twos (12 drawings/s), 3 = on threes (8 drawings/s) */
+  drawingRate?: DrawingRate;
+  /** where the action lands inside the shot, 0..1 */
+  hitAt?: number;
+  /** 1–2 frame impact punctuation on the hit frame */
+  impact?: boolean;
+  /** 4–6 frame whip pan at the head of this shot */
+  whipIn?: boolean;
 };
 
 /** Older configs only had ids; map them back to the original beat roles. */

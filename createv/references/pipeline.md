@@ -8,7 +8,7 @@ Input: a single quoted topic, quote, story or promo line. Output: a 35–40 s ve
 |---|---|---|---|
 | 0. Spec | absolute | `spec.md` (promise, duration, languages, success criteria) | spec written before build |
 | 1. Hooks + script | content-skills | `content/script.md` | niche-appropriate hook + complete 10-beat script |
-| 2. Treatment + timeline + scene sheet | video-director | `content/scene-sheet.md`, `content/timeline.json` | 10 beats, 35–40 s, loop matches, each beat carries palette + backdrop + camera + gestures |
+| 2. Treatment + timeline + scene sheet | video-director | `content/scene-sheet.md`, `content/timeline.json` | 15+ shots, 60 s minimum, loop matches, each beat carries palette + backdrop + camera + gestures + timing + layer stack |
 | 3. Remotion build | remotion-dev | `src/` composition | bundles without error |
 | 4. Verify | absolute + video-director | still + QA report | QA checklist passes |
 | 5. Deliver | — | `video.mp4`, `REPORT.md` | honest report |
@@ -39,17 +39,48 @@ Because beats are roles rather than fixed scene numbers, decor and VFX follow th
 | Camera | `push`, `pull`, `pan-left`, `pan-right`, `handheld`, `static` + parallax |
 | Motion | gestures (`idle`, `point`, `sip`, `wave`, `shrug`, `hold`, `think`), expressions, walk-in/out |
 | VFX | `src/components/Vfx.tsx` — speed lines, sunbeams, dark aura, sparkles, chibi burst, sweat-drop, grain, vignette |
+| Enhancement stack | `src/components/Layers.tsx` — depth haze, atmosphere (dust/petals/rain/embers), foreground (bokeh/dust/sparks), bloom, colour grade, halation |
+| Anime timing | `src/motion/timing.ts` — acting beat, smears, impact frames, hit point, drawing rate |
+| Motion FX | `src/components/Motion.tsx` — entrance, word reveal, smear, impact frame, motion trail, whip pan, moving hold |
 
 Every scene therefore has its own palette + backdrop + camera move + gesture pair, while the locked cast (`assets/HeroCharacter.tsx`, `assets/Meera.tsx`) keeps the same design. A generator post-pass guarantees at least half the beats (min 5) are two-shots so no video turns into a monologue.
 
+A repeated role (a 60 s cut repeats several) rotates palette, backdrop and camera so the same beat never returns looking identical.
+
+## Enhancement layer stack (per beat)
+
+Composited in this order, all frame-driven CSS, no assets:
+
+```
+backdrop → depth haze → decor/VFX → cast
+→ foreground bokeh → atmosphere → bloom → grade → vignette → halation → grain → captions
+```
+
+`layersFor(paletteKey, role, backdrop)` derives the values; they are also printed into the scene prompt as `L4`–`L8` so a still generator can reproduce the shot.
+
+## Anime timing (per beat)
+
+| Element | Rule |
+|---|---|
+| Acting beat | anticipation (−18%) → action (`easeOutQuint`) → overshoot (+8%) → settle |
+| Hit point | action lands at 34% of the shot |
+| Smear | 1 frame (2 max), stretch along travel, squash across, trailing-edge anchor |
+| Impact frame | 1–2 frames, invert + focus lines starting outside the cast silhouette |
+| Whip pan | 6 frames, 22% travel, 7 px → 0 blur |
+| Drawing rate | `smooth` 30/s · `twos` 15/s · `threes` 10/s (`--anim`) |
+| Holds | always a moving hold — drift, never a freeze |
+
+Details and the frame-budget table: `animation-timing.md`.
+
 ## Scene prompt sheet requirements
 
-For each micro-scene: timestamp & duration; VO/audio sync + SFX; camera & motion; palette + backdrop; gesture pair + expressions; master 2D prompt; negative prompt. Locked character prompts are pasted verbatim (see `cast-bible.md`) with only action/expression, camera and background changed.
+For each micro-scene: timestamp & duration; VO/audio sync + SFX; camera & motion; **timing** (drawing rate, hit point, impact, whip); palette + backdrop; gesture pair + expressions; master 2D prompt; the enhancement layer stack (`L1`–`L11`); negative prompt. Locked character prompts are pasted verbatim (see `cast-bible.md`) with only action/expression, camera and background changed.
 
 ## Timing math
 
 - 30 fps → frames = seconds × 30.
-- 10 scenes × 4 s = 40 s = 1200 frames.
+- 60 s minimum → 15 shots × 4 s = 1800 frames. 90 s → 22 shots.
+- The ten story beats come from the genre; the extra shots are bridge beats woven between them (see `BRIDGES` in `createv.mjs`), each a real beat with its own look.
 - Script lines are fitted at ~15 characters per second; `atempo` is capped at 1.45 so a line never turns into chipmunk speech.
 - Keep every scene 2.5–4 s. No beat longer than 5 s.
 
@@ -57,7 +88,7 @@ For each micro-scene: timestamp & duration; VO/audio sync + SFX; camera & motion
 
 The scaffolder produces one full-length voice track in the requested language and muxes it:
 
-1. `kitten_tts.py` — [`KittenML/kitten-tts-2-pico`](https://huggingface.co/KittenML/kitten-tts-2-pico) via `pip install kittenml soundfile`, then `pip install --no-deps kittenml==0.9.9` (first Pico-capable release) plus `misaki num2words spacy` (its G2P deps). 24 kHz, int8 ONNX ≈ 8 MB, CPU-only. Voices: `Eleanor`/`Otis` (EN), `Priya`/`Arjun` (HI). Hindi is spoken natively in Devanagari — no transliteration.
+1. `kitten_tts.py` — [`KittenML/kitten-tts-2-pico`](https://huggingface.co/KittenML/kitten-tts-2-pico) via `pip install -r requirements.txt`, then `pip install --no-deps kittenml==0.9.9` (first Pico-capable release; its metadata asks for a `misaki` version that was never published, which is why it needs `--no-deps`). 24 kHz, int8 ONNX ≈ 8 MB, CPU-only. Voices: `Eleanor`/`Otis` (EN), `Priya`/`Arjun` (HI). Hindi is spoken natively in Devanagari — no transliteration.
 2. `synth_sapi.ps1` — fallback used only when `kittenml` is unavailable. Reads Hinglish transliteration for `--lang hi` because stock Windows voices cannot read Devanagari.
 3. `mix_audio.py` — numpy + ffmpeg. Places each line at its scene start, adds a lo-fi music bed + SFX, normalises to −1 dBFS, writes `<lang>_track.wav`.
 4. `createv.mjs` muxes the silent render:
