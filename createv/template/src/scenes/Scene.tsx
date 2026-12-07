@@ -47,6 +47,9 @@ export const Scene: React.FC<SceneProps> = ({ sceneId }) => {
   const enter = Math.min(1, 0.34 + progress / 0.14);
   const gestureA = ((entry as ExtraScene).gestureA ?? "idle") as Gesture;
   const gestureM = ((entry as ExtraScene).gestureM ?? "idle") as Gesture;
+  /* A hand that is waving, pointing or thinking is not holding a cup — drop it
+     so the cup never floats away from the palm. */
+  const cupInHand = !["wave", "point", "think"].includes(gestureA);
 
   const cast = castFor(focus, (entry as ExtraScene).aryanExpression, (entry as ExtraScene).meeraExpression, progress);
 
@@ -115,7 +118,7 @@ export const Scene: React.FC<SceneProps> = ({ sceneId }) => {
               x={cast.aryanX}
               y={cast.aryanY}
               size={cast.aryanSize}
-              withCup={cast.aryanCup}
+              withCup={cast.aryanCup && cupInHand}
               speaking={entry.speaker === "ARYAN"}
               enter={enter}
             />

@@ -41,7 +41,7 @@ const CLIP = "#ffe08a";
 function gestureAngle(gesture: Gesture, frame: number): number {
   switch (gesture) {
     case "point":  return 32 + Math.sin(frame / 18) * 4;      // out to her left
-    case "wave":   return 50 + Math.sin(frame / 4.5) * 16;    // raised, waving
+    case "wave":   return 142 + Math.sin(frame / 4.5) * 16;   // raised, waving
     case "shrug":  return 20 + Math.sin(frame / 15) * 2.5;    // palms out
     case "hold":   return 16 + Math.sin(frame / 20) * 2;
     case "think":  return -130 + Math.sin(frame / 24) * 2;    // hand to the chin
