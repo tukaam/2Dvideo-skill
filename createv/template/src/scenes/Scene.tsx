@@ -9,7 +9,10 @@ import { Meera } from "../../assets/Meera";
 import { KineticCaption } from "../components/KineticCaption";
 import { Atmosphere, ColorGrade, DepthHaze, Foreground, Halation, LightBloom } from "../components/Layers";
 import { ImpactFrame, Smear, WhipIn } from "../components/Motion";
-import { DrawingRateProvider } from "../motion/motionContext";
+import { BeatGraphics } from "../components/BeatGraphics";
+import { KineticScene } from "../components/KineticScene";
+import { BeatProvider, DrawingRateProvider } from "../motion/motionContext";
+import { cameraPunch, cameraShake } from "../motion/performance";
 import { hitFrameFor } from "../motion/timing";
 import type { DrawingRate } from "../motion/timing";
 import {
@@ -42,6 +45,10 @@ export const Scene: React.FC<SceneProps> = ({ sceneId }) => {
   const backdrop = (entry as ExtraScene).backdrop ?? "studio";
   const camera = (entry as ExtraScene).cameraMove ?? "push";
   const focus = (entry as ExtraScene).focus ?? "both";
+  /* "none" is a real choice, not an accident: some beats land harder as pure
+     motion design (a chart, a countdown, a stamp) than as two people talking
+     about it. Those shots get KineticScene instead of a stage with nobody on it. */
+  const castFree = focus === "none";
   const role = (entry as ExtraScene).role ?? legacyRole(entry.id);
 
   // Camera motion — a slow, deliberate move per scene keeps the frame alive.
@@ -76,13 +83,21 @@ export const Scene: React.FC<SceneProps> = ({ sceneId }) => {
   const extra = entry as ExtraScene;
   const localFrame = frame - start;
   const hit = hitFrameFor(duration, extra.hitAt ?? 0.34);
+  const energy = ENERGY[role] ?? 1.1;
   const impact = extra.impact ?? ["hook", "count", "win", "truth", "loop"].includes(role);
   const drawingRate: DrawingRate = extra.drawingRate ?? 1;
-  const whip =
-    (extra.whipIn ?? ["hook", "count", "win", "shift", "demo", "loop"].includes(role)) &&
-    entry.id !== SCENES[0].id;
+  /* Every cut moves. A hard cut with no motion at the head is what makes a
+     montage feel like a slideshow; the whip carries the eye across the edit. */
+  const whip = entry.id !== SCENES[0].id;
   const smearDir: 1 | -1 = role === "cost" || role === "hard" ? -1 : 1;
   const smearTravel = role === "count" || role === "hook" ? 110 : 72;
+
+  /* Camera performance: a punch-in on the hit plus a short impact shake.
+     Applied on top of the scene's own push/pull so the move still reads. */
+  const punch = 1 + cameraPunch(localFrame, hit, energy);
+  const shake = cameraShake(localFrame, hit, energy);
+  const camTransform =
+    `${cam.transform === "none" ? "" : `${cam.transform} `}scale(${punch}) translate(${shake.x}px, ${shake.y}px)`.trim();
 
   /* Mood-driven 2D VFX: every beat gets effects that fit the emotion, while
      the locked cast design never changes. */
@@ -100,12 +115,12 @@ export const Scene: React.FC<SceneProps> = ({ sceneId }) => {
   return (
     <div style={{ position: "absolute", inset: 0, overflow: "hidden", background: theme.from }}>
       {/* ── stage: background + decor + characters move with the camera ── */}
-      <WhipIn frame={whip ? localFrame : 999} duration={6} dir={smearDir}>
+      <WhipIn frame={whip ? localFrame : 999} duration={energy > 1.4 ? 5 : 6} dir={smearDir}>
         <div
           style={{
             position: "absolute",
             inset: 0,
-            transform: cam.transform,
+            transform: camTransform,
             transformOrigin: cam.origin,
           }}
         >
@@ -114,11 +129,38 @@ export const Scene: React.FC<SceneProps> = ({ sceneId }) => {
         {/* L1 — depth haze separates the world from the cast */}
         <DepthHaze palette={theme} strength={haze} />
 
+        {/* warm floor pool: gives the cast a lit stage to stand on so their
+            shoes never sink into a dark floor, and adds depth to the shot */}
+        {!castFree && (
+          <div
+            style={{
+              position: "absolute",
+              left: "-10%",
+              right: "-10%",
+              bottom: "4%",
+              height: "32%",
+              background:
+                "radial-gradient(ellipse at 50% 60%, rgba(255,238,205,0.30) 0%, rgba(255,238,205,0.12) 40%, rgba(255,238,205,0) 72%)",
+              zIndex: 1,
+              pointerEvents: "none",
+            }}
+          />
+        )}
+
         {/* cozy sunbeams / dramatic aura behind the cast */}
         {cozyBeat && <SunBeams color={theme.highlight} intensity={0.3 * moodIn} />}
         {panicBeat && <DarkAura intensity={0.4 * moodIn} color={theme.dark ? "#7c3aed" : "#5b2a86"} />}
 
-        <SceneDecor role={role} progress={progress} theme={theme} />
+        {/* SceneDecor is furniture drawn *behind* the cast. With no cast it would
+            sit in the middle of the type, so a graphic-only beat composes itself. */}
+        {!castFree && <SceneDecor role={role} progress={progress} theme={theme} />}
+
+        {/* moving beat furniture: chevrons, cogs, coins, stamps, step cards */}
+        {castFree ? (
+          <KineticScene role={role} theme={theme} progress={progress} energy={energy} />
+        ) : (
+          <BeatGraphics role={role} theme={theme} progress={progress} />
+        )}
 
         {actionBeat && (
           <SpeedLines
@@ -133,38 +175,42 @@ export const Scene: React.FC<SceneProps> = ({ sceneId }) => {
 
         {cast.meera && (
           <DrawingRateProvider rate={drawingRate}>
-            <Smear frame={localFrame} hit={hit} dir={smearDir} travel={smearTravel} len={1}>
-              <div style={{ position: "absolute", inset: 0, transform: `translateX(${-cam.parallax * 0.6}px)` }}>
-                <Meera
-                  expression={cast.meeraExpression}
-                  gesture={gestureM}
-                  x={cast.meeraX}
-                  y={cast.meeraY}
-                  size={cast.meeraSize}
-                  flip={cast.meeraFlip}
-                  speaking={entry.speaker === "MEERA"}
-                  enter={enter}
-                />
-              </div>
-            </Smear>
+            <BeatProvider beat={{ start, duration, hit, energy, partner: cast.aryan ? 1 : 0 }}>
+              <Smear frame={localFrame} hit={hit} dir={smearDir} travel={smearTravel} len={1} originX={cast.meeraX * 100}>
+                <div style={{ position: "absolute", inset: 0, zIndex: 4, transform: `translateX(${-cam.parallax * 0.6}px)` }}>
+                  <Meera
+                    expression={cast.meeraExpression}
+                    gesture={gestureM}
+                    x={cast.meeraX}
+                    y={cast.meeraY}
+                    size={cast.meeraSize}
+                    flip={cast.meeraFlip}
+                    speaking={entry.speaker === "MEERA"}
+                    enter={enter}
+                  />
+                </div>
+              </Smear>
+            </BeatProvider>
           </DrawingRateProvider>
         )}
         {cast.aryan && (
           <DrawingRateProvider rate={drawingRate}>
-            <Smear frame={localFrame} hit={hit} dir={smearDir} travel={smearTravel} len={1}>
-              <div style={{ position: "absolute", inset: 0, transform: `translateX(${-cam.parallax * 0.4}px)` }}>
-                <HeroCharacter
-                  expression={cast.aryanExpression}
-                  gesture={gestureA}
-                  x={cast.aryanX}
-                  y={cast.aryanY}
-                  size={cast.aryanSize}
-                  withCup={cast.aryanCup && cupInHand}
-                  speaking={entry.speaker === "ARYAN"}
-                  enter={enter}
-                />
-              </div>
-            </Smear>
+            <BeatProvider beat={{ start, duration, hit, energy, partner: cast.meera ? -1 : 0 }}>
+              <Smear frame={localFrame} hit={hit} dir={smearDir} travel={smearTravel} len={1} originX={cast.aryanX * 100}>
+                <div style={{ position: "absolute", inset: 0, zIndex: 4, transform: `translateX(${-cam.parallax * 0.4}px)` }}>
+                  <HeroCharacter
+                    expression={cast.aryanExpression}
+                    gesture={gestureA}
+                    x={cast.aryanX}
+                    y={cast.aryanY}
+                    size={cast.aryanSize}
+                    withCup={cast.aryanCup && cupInHand}
+                    speaking={entry.speaker === "ARYAN"}
+                    enter={enter}
+                  />
+                </div>
+              </Smear>
+            </BeatProvider>
           </DrawingRateProvider>
         )}
 
@@ -194,13 +240,14 @@ export const Scene: React.FC<SceneProps> = ({ sceneId }) => {
       <VignetteGlow strength={0.3} />
       <Halation color={theme.highlight} strength={halation} />
 
-      {/* Loop flash: Scene01 opens and the last scene closes on a white flash so
-          the hard cut back to frame 0 reads as a seamless loop. */}
+      {/* Loop flash: Scene01 opens and the last scene closes on a short white
+          flash so the cut back to frame 0 reads as a seamless loop. Kept to
+          3 frames and half strength — a long white hold hides the hook. */}
       {(() => {
         const local = frame - start;
         let flash = 0;
-        if (entry.id === "Scene01") flash = Math.max(0, 1 - local / 5);
-        if (entry.id === SCENES[SCENES.length - 1].id) flash = Math.max(0, 1 - (duration - local) / 5);
+        if (entry.id === "Scene01") flash = Math.max(0, 1 - local / 3);
+        if (entry.id === SCENES[SCENES.length - 1].id) flash = Math.max(0, 1 - (duration - local) / 3);
         if (flash <= 0) return null;
         return (
           <div
@@ -208,13 +255,30 @@ export const Scene: React.FC<SceneProps> = ({ sceneId }) => {
               position: "absolute",
               inset: 0,
               background: "#fff",
-              opacity: Math.min(0.9, flash),
+              opacity: Math.min(0.5, flash * 0.5),
               zIndex: 200,
               pointerEvents: "none",
             }}
           />
         );
       })()}
+
+      {/* Legibility scrim: keeps white subtitles readable over a bright floor or
+          a peach wall without hiding the artwork. Three stops so the top edge
+          never shows as a band across the frame. */}
+      <div
+        style={{
+          position: "absolute",
+          left: 0,
+          right: 0,
+          bottom: 0,
+          height: "36%",
+          background:
+            "linear-gradient(to top, rgba(8,10,24,0.38) 0%, rgba(8,10,24,0.20) 36%, rgba(8,10,24,0.08) 68%, rgba(8,10,24,0) 100%)",
+          zIndex: 99,
+          pointerEvents: "none",
+        }}
+      />
 
       {/* Kinetic English captions (subtitles are always English) */}
       <KineticCaption
@@ -252,23 +316,6 @@ export const Scene: React.FC<SceneProps> = ({ sceneId }) => {
 
       {/* Optional on-screen label (e.g. "MYTH", "STEP 2") */}
       {(entry as ExtraScene).label && <SceneLabel text={(entry as ExtraScene).label!} theme={theme} progress={progress} />}
-
-      {/* Brand tag */}
-      <div
-        style={{
-          position: "absolute",
-          bottom: 90,
-          left: 40,
-          color: "rgba(255,255,255,0.85)",
-          fontSize: 22,
-          fontWeight: 700,
-          fontFamily: "Arial, sans-serif",
-          zIndex: 120,
-          letterSpacing: 0.5,
-        }}
-      >
-        THE ARYAN &amp; MEERA SHOW · ENGLISH SUBTITLES
-      </div>
     </div>
   );
 };
@@ -299,6 +346,23 @@ type ExtraScene = {
   impact?: boolean;
   /** 4–6 frame whip pan at the head of this shot */
   whipIn?: boolean;
+};
+
+/** How hard each beat performs: speed, hop height, punch-in, shake. */
+const ENERGY: Record<string, number> = {
+  hook: 1.5,
+  hard: 1.05,
+  cost: 1.2,
+  pause: 0.85,
+  shift: 1.35,
+  win: 1.5,
+  proof: 1.15,
+  scale: 1.0,
+  count: 1.55,
+  loop: 1.3,
+  truth: 1.4,
+  demo: 1.2,
+  ask: 1.15,
 };
 
 /** Older configs only had ids; map them back to the original beat roles. */
@@ -362,12 +426,12 @@ function castFor(
       | "panic" | "focused" | "surprised" | "happy" | "calm",
     aryanExpression: (aryanExpression ?? "calm") as "calm" | "smirk" | "glint" | "sip" | "chibi",
     meeraX,
-    meeraY: 0.55,
-    meeraSize: solo ? 560 : 440,
+    meeraY: solo ? 0.5 : 0.53,
+    meeraSize: solo ? 600 : 500,
     meeraFlip: focus === "both",
     aryanX,
-    aryanY: 0.55,
-    aryanSize: solo ? 580 : 500,
+    aryanY: solo ? 0.5 : 0.53,
+    aryanSize: solo ? 620 : 550,
     aryanCup: aryanExpression !== "sip" ? true : true,
   };
 }
@@ -424,28 +488,40 @@ const SceneDecor: React.FC<{
   const frame = useCurrentFrame();
 
   if (role === "cost") {
-    // Crowd grid: many people repeating the same behaviour
+    /* A crowd standing along the floor line: the repetition is the point.
+       Each figure gets a head, body, arms and legs so the row reads as people
+       rather than as a fence of blobs, and every sixth one is tinted so the
+       group has rhythm. */
+    const ink = theme.dark ? "rgba(255,255,255,0.20)" : "rgba(20,26,48,0.28)";
+    const accentInk = theme.dark ? "rgba(255,255,255,0.34)" : theme.accent;
     return (
-      <div style={{ position: "absolute", inset: 0, zIndex: 2, opacity: 0.72 }}>
-        {Array.from({ length: 100 }).map((_, i) => {
-          const col = i % 10;
-          const row = Math.floor(i / 10);
-          const appear = Math.min(1, Math.max(0, (frame - i * 2) / 12));
+      <div style={{ position: "absolute", inset: 0, zIndex: 2 }}>
+        {Array.from({ length: 18 }).map((_, i) => {
+          const appear = Math.min(1, Math.max(0, (frame - i * 2.2) / 14));
+          const bob = Math.sin(frame / 10 + i * 1.9) * 2.2;
+          const scale = 0.76 + (i % 3) * 0.13;
+          const c = i % 6 === 0 ? accentInk : ink;
           return (
             <div
               key={i}
               style={{
                 position: "absolute",
-                left: `${7 + col * 9.2}%`,
-                top: `${13 + row * 7.4}%`,
-                width: 20,
-                height: 20,
-                borderRadius: "50%",
-                background: i % 3 === 0 ? theme.accent : i % 3 === 1 ? theme.accent2 : "#ffffff",
-                opacity: appear * 0.9,
-                transform: `scale(${0.6 + appear * 0.4}) translateY(${Math.sin(frame / 12 + i) * 1.5}px)`,
+                left: `${3 + i * 5.4}%`,
+                bottom: `${26.5 + (i % 2) * 1.4}%`,
+                width: 54,
+                height: 106,
+                opacity: appear * 0.92,
+                transform: `translateY(${bob}px) scale(${scale})`,
+                transformOrigin: "50% 100%",
               }}
-            />
+            >
+              <div style={{ position: "absolute", left: 18, top: 0, width: 20, height: 20, borderRadius: "50%", background: c }} />
+              <div style={{ position: "absolute", left: 12, top: 19, width: 32, height: 46, borderRadius: "15px 15px 6px 6px", background: c }} />
+              <div style={{ position: "absolute", left: 16, top: 63, width: 9, height: 41, borderRadius: 4, background: c }} />
+              <div style={{ position: "absolute", left: 30, top: 63, width: 9, height: 41, borderRadius: 4, background: c }} />
+              <div style={{ position: "absolute", left: 3, top: 23, width: 9, height: 33, borderRadius: 4, transform: "rotate(7deg)", background: c }} />
+              <div style={{ position: "absolute", left: 44, top: 23, width: 9, height: 33, borderRadius: 4, transform: "rotate(-7deg)", background: c }} />
+            </div>
           );
         })}
       </div>

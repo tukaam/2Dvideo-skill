@@ -91,8 +91,11 @@ export const Smear: React.FC<{
   /** pixels of travel the smear covers */
   travel?: number;
   len?: number;
+  /** transform-origin X in % — set to the character's own centre so the stretch
+      happens around the character instead of around the edge of the stage */
+  originX?: number;
   children: React.ReactNode;
-}> = ({ frame, hit, dir = 1, travel = 90, len = 1, children }) => {
+}> = ({ frame, hit, dir = 1, travel = 90, len = 1, originX = 50, children }) => {
   const active = isSmearFrame(frame, hit, len);
   if (!active) return <>{children}</>;
   const sx = 1 + Math.min(0.6, travel / 260);
@@ -103,9 +106,10 @@ export const Smear: React.FC<{
         position: "absolute",
         inset: 0,
         /* stretch along the travel axis, squash across it, and anchor the
-           stretch on the trailing edge so the face keeps its shape */
+           stretch on the character itself so a smear never slides the cast out
+           of frame */
         transform: `translateX(${dir * travel * 0.3}px) scaleX(${sx}) scaleY(${sy})`,
-        transformOrigin: dir > 0 ? "0% 70%" : "100% 70%",
+        transformOrigin: `${originX}% 72%`,
         filter: "blur(0.4px)",
       }}
     >
@@ -251,7 +255,9 @@ export const WhipIn: React.FC<{
       style={{
         position: "absolute",
         inset: 0,
-        transform: `translateX(${dir * (1 - eased) * 22}%)`,
+        /* scale up a little while panning so the whip never exposes the frame
+           background at the trailing edge */
+        transform: `translateX(${dir * (1 - eased) * 22}%) scale(${1 + (1 - eased) * 0.16})`,
         filter: `blur(${(1 - eased) * 7}px)`,
       }}
     >

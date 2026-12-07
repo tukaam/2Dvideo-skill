@@ -239,52 +239,13 @@ const Room: React.FC<{ palette: Palette; frame: number }> = ({ palette, frame })
         right: 0,
         bottom: 0,
         height: "30%",
-        background: `linear-gradient(180deg, ${hexA("#6b4a33", 0.96)}, ${hexA("#2a1b13", 0.99)})`,
+        background: `linear-gradient(180deg, ${hexA("#8a6144", 0.74)} 0%, ${hexA("#4a3020", 0.94)} 34%, ${hexA("#241610", 0.99)} 100%)`,
         boxShadow: "inset 0 10px 34px rgba(0,0,0,0.55)",
       }}
     />
-    {/* laptop + notebook on the desk */}
-    <div
-      style={{
-        position: "absolute",
-        left: "12%",
-        bottom: "27%",
-        width: 250,
-        height: 150,
-        borderRadius: 8,
-        background: "linear-gradient(160deg, #cbd5e1, #64748b)",
-        transform: "rotate(-4deg)",
-        boxShadow: "0 14px 30px rgba(0,0,0,0.4)",
-      }}
-    >
-      <div style={{ position: "absolute", inset: 12, borderRadius: 4, background: hexA("#0f172a", 0.9) }} />
-    </div>
-    <div
-      style={{
-        position: "absolute",
-        right: "14%",
-        bottom: "28%",
-        width: 210,
-        height: 26,
-        borderRadius: 4,
-        background: "#f8fafc",
-        transform: "rotate(3deg)",
-        boxShadow: "0 10px 22px rgba(0,0,0,0.35)",
-      }}
-    />
-    {/* mug */}
-    <div
-      style={{
-        position: "absolute",
-        right: "34%",
-        bottom: "28%",
-        width: 54,
-        height: 58,
-        borderRadius: "4px 4px 12px 12px",
-        background: "linear-gradient(180deg, #fffaf0, #d9cbb4)",
-        boxShadow: "0 8px 18px rgba(0,0,0,0.35)",
-      }}
-    />
+    {/* the band above is the floor the cast stands on — desk props used to be
+        pinned to it and read as objects lying at their feet, so the room is
+        dressed with wall decor instead: warmer, and never in the way */}
 
     {/* warm lamp glow */}
     <div
@@ -510,18 +471,7 @@ const Rooftop: React.FC<{ palette: Palette; frame: number }> = ({ palette, frame
         }}
       />
     ))}
-    {/* water tank + railing */}
-    <div
-      style={{
-        position: "absolute",
-        left: "10%",
-        bottom: "30%",
-        width: 120,
-        height: 130,
-        borderRadius: "16px 16px 8px 8px",
-        background: hexA("#111827", 0.85),
-      }}
-    />
+    {/* railing along the roof edge (the cast stands behind it) */}
     <div style={{ position: "absolute", left: 0, right: 0, bottom: "26%", height: 10, background: hexA("#111827", 0.9) }} />
     {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
       <div
@@ -531,12 +481,13 @@ const Rooftop: React.FC<{ palette: Palette; frame: number }> = ({ palette, frame
           left: `${6 + i * 12}%`,
           bottom: "26%",
           width: 7,
-          height: 90,
-          background: hexA("#111827", 0.85),
+          height: 72,
+          background: hexA("#111827", 0.75),
         }}
       />
     ))}
-    {/* rooftop floor */}
+    {/* rooftop floor: the top stop takes the scene accent so the roof meets the
+        sky in the same light instead of cutting across it as a grey bar */}
     <div
       style={{
         position: "absolute",
@@ -544,7 +495,7 @@ const Rooftop: React.FC<{ palette: Palette; frame: number }> = ({ palette, frame
         right: 0,
         bottom: 0,
         height: "26%",
-        background: `linear-gradient(180deg, ${hexA("#1f2937", 0.95)}, ${hexA("#0b1120", 0.98)})`,
+        background: `linear-gradient(180deg, ${hexA(palette.accent, 0.42)} 0%, ${hexA("#0b1120", 0.94)} 46%, ${hexA("#080c16", 0.99)} 100%)`,
       }}
     />
     {/* drifting birds */}

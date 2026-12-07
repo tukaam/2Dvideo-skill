@@ -83,6 +83,8 @@ Runtime anchors — the cast is code, not a per-video prompt:
 | 2D VFX library | `src/components/Vfx.tsx` |
 | Enhancement layer stack (haze / atmosphere / bloom / grade / halation) | `src/components/Layers.tsx` |
 | Anime timing primitives + entrances, smears, impact frames, whip pans | `src/motion/timing.ts`, `src/components/Motion.tsx` |
+| Shot performance (arm swing, hop, look-at) + camera punch/shake | `src/motion/performance.ts` |
+| Beat furniture (chevrons, cog, coins, MYTH stamp, arrows) | `src/components/BeatGraphics.tsx` |
 | Drawing-rate context (on twos / threes) | `src/motion/motionContext.tsx` |
 
 Every composition imports the host from `assets/HeroCharacter.tsx`. Non-negotiable motion rules:
@@ -92,10 +94,13 @@ Every composition imports the host from `assets/HeroCharacter.tsx`. Non-negotiab
 - **Secondary physics.** Hair strands, cardigan/jacket hems and sleeves sway; chai steam curls; anime sweat-drops fly (panic) and sparkles twinkle (success).
 - **2D anime VFX by mood.** Speed lines for hooks/countdowns, dark comedic aura for panic, sunbeams for cozy beats, chibi burst + sparkles for wins.
 - **Dynamic world.** Every scene carries its own `palette`, `backdrop`, `cameraMove`, `focus`, `gestureA/M` and expressions, so the environment, lighting and colour shift with the script while the two character designs stay recognizable.
+- **Every shot performs, it does not pose.** The arm swings from rest into the gesture with anticipation and overshoot, the body hops and squashes on the hit, the head turns to whoever is being addressed, and shots longer than ~3.3 s get a second smaller beat (`src/motion/performance.ts`).
 - **Anime timing, not CSS transitions.** Every shot gets one acting beat — anticipation → action → overshoot → settle — with a 1-frame smear on the fastest part of the move and, on impact beats only, a 1–2 frame impact frame (invert + focus lines). See `references/animation-timing.md`. Never hold a smear or an impact frame longer than 2 frames.
 - **Limited animation is a tool, not a bug.** `--anim twos|threes` holds the cast to 12/10 drawings a second while the camera and captions keep moving at 30 fps. `auto` picks per genre.
 - **Layer stack, always.** backdrop → haze → decor/VFX → cast → foreground bokeh → atmosphere → bloom → grade → vignette → halation → grain → captions. Every beat gets its own values.
+- **Some beats drop the cast — on purpose.** A countdown, a bar chart or a "MYTH" stamp lands harder as pure motion design than as two people talking about it, so `focus: "none"` beats are composed by `src/components/KineticScene.tsx` (slamming headline, building graphic, expanding rings, chapter bar). They are accents, not the format: the cast still hosts the video. `--all-cast` keeps Aryan and Meera in every shot.
 - **Verify by looking.** After a render, extract frames (including the impact frame and the first frame of a whip-in) and inspect them before calling the video done.
+- **No watermark, no brand tag.** The video carries only the subtitles and the story — never a channel bug, a corner logo or "English subtitles" text.
 
 Scene sheet must print each scene's `palette`, `backdrop`, gesture pair and camera move (the generator already writes these into `content/scene-sheet.md`).
 

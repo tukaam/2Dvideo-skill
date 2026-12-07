@@ -1,5 +1,6 @@
 import React from "react";
-import { useSteppedFrame } from "../motion/motionContext";
+import { useBeat, useSteppedFrame } from "../motion/motionContext";
+import { armPerformance, bodyPerformance, lookAt, weightShift } from "../motion/performance";
 import type { Gesture } from "../theme";
 
 /**
@@ -39,19 +40,16 @@ const SKIN = "#f3c9a6";
 const SKIN_SHADE = "#e0a97e";
 const LINE = "#2f2a26";
 
-/** Arm rotation (degrees) per gesture. Shoulder pivot sits at (300, 330). */
-function gestureAngle(gesture: Gesture, frame: number): number {
-  switch (gesture) {
-    case "sip":    return 145 + Math.sin(frame / 12) * 1.5;   // cup up to the mouth
-    case "point":  return -38 + Math.sin(frame / 20) * 4;      // out to his right
-    case "wave":   return -118 + Math.sin(frame / 4.5) * 16;   // raised, waving
-    case "shrug":  return -20 + Math.sin(frame / 16) * 2.5;    // palms out
-    case "hold":   return -14 + Math.sin(frame / 18) * 2;
-    case "think":  return 125 + Math.sin(frame / 24) * 2;      // hand to the chin
-    case "idle":
-    default:       return 4 + Math.sin(frame / 26) * 3;
-  }
-}
+/** Where the arm starts and where the gesture wants it to end up. */
+const POSE_A: Record<Gesture, { rest: number; target: number }> = {
+  idle:  { rest: 4,    target: 4 },
+  sip:   { rest: 4,    target: 120 },
+  point: { rest: 6,    target: -46 },
+  wave:  { rest: 6,    target: -122 },
+  shrug: { rest: 4,    target: -22 },
+  hold:  { rest: 4,    target: -16 },
+  think: { rest: 4,    target: 126 },
+};
 
 /** Smooth blink: 1 = eyes open, 0 = fully closed (~5 frames every ~3.2 s). */
 function blinkScale(frame: number): number {
@@ -73,23 +71,33 @@ export const ChaiActor: React.FC<ChaiActorProps> = ({
   exit = 0,
 }) => {
   const frame = useSteppedFrame();
+  const beat = useBeat();
+  const lf = frame - beat.start;
+  const energy = beat.energy;
 
   /* ---------------------------------------------------------- idle life */
-  const breath = Math.sin(frame / 18) * 3.2;
-  const sway = Math.sin(frame / 34) * 2.4;
-  const headBob = Math.sin(frame / 24 + 0.8) * 2.6;
-  const headTurn = Math.sin(frame / 47) * 2.2; // slow look-around
+  const breath = Math.sin(frame / 18) * 4.6;
+  const sway = Math.sin(frame / 34) * 5;
+  const headBob = Math.sin(frame / 24 + 0.8) * 3.4;
+  const headTurn = Math.sin(frame / 47) * 2.6 + lookAt(lf, beat.hit - beat.start, beat.partner) * 9;
   const blink = blinkScale(frame);
+
+  /* body performance for this shot: hop on the hit, squash on landing, lean in */
+  const body = bodyPerformance(
+    { lf, hit: beat.hit - beat.start, energy, duration: beat.duration },
+    { hop: 26, lean: 3.4 }
+  );
+  const shift = weightShift(frame);
 
   const isChibi = expression === "chibi";
   const bounce = isChibi ? Math.abs(Math.sin(frame / 8)) * -14 : 0;
 
   const tilt =
-    expression === "smirk" || expression === "glint"
-      ? Math.sin(frame / 22) * 2.2
+    (expression === "smirk" || expression === "glint"
+      ? Math.sin(frame / 22) * 3
       : expression === "sip"
-        ? Math.sin(frame / 30) * 3
-        : sway * 0.5;
+        ? Math.sin(frame / 30) * 3.4
+        : sway * 0.55) + body.lean;
 
   /* --------------------------------------------------------- walk cycle */
   const ease = (v: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, v)), 3);
@@ -117,16 +125,25 @@ export const ChaiActor: React.FC<ChaiActorProps> = ({
   const mouthRy = (isChibi ? 7 : 3.5) + talk * 5.5;
   const mouthRx = 13 + talk * 2.5;
 
-  const armAngle = gestureAngle(gesture, frame);
-  /* Keep the cup upright for non-drinking gestures; only a sip tips it. */
-  const cupRotate = gesture === "sip" ? -armAngle * 0.5 : -armAngle * 0.96;
+  const poseA = POSE_A[gesture] ?? POSE_A.idle;
+  const played = armPerformance(gesture, poseA.rest, poseA.target, {
+    lf,
+    hit: beat.hit - beat.start,
+    energy,
+    duration: beat.duration,
+  });
+  const armAngle = gesture === "idle" ? 4 + Math.sin(frame / 26) * 3 : played.angle;
+  /* Keep the cup upright for every gesture; a sip tips it only a little so the
+     rim meets the lips without the cup becoming a mask over his face. */
+  const cupRotate = -armAngle * (gesture === "sip" ? 0.92 : 0.96);
+  const sipNudge = gesture === "sip" ? { x: 10, y: 44 } : { x: 0, y: 0 };
   const eyeStyle = expression === "sip" ? "closed" : isChibi ? "star" : "open";
   const width = size;
   const height = size * 1.48;
 
   /* secondary fabric physics */
-  const hemSway = Math.sin(frame / 21) * 4 + sway * 1.2;
-  const sleeveSway = Math.sin(frame / 15 + 1) * 2.2;
+  const hemSway = Math.sin(frame / 21) * 6 + sway * 1.4;
+  const sleeveSway = Math.sin(frame / 15 + 1) * 3.2;
 
   return (
     <div
@@ -136,7 +153,7 @@ export const ChaiActor: React.FC<ChaiActorProps> = ({
         top: `calc(${y * 100}% - ${height / 2}px)`,
         width,
         height,
-        transform: `translateX(${slide}px) translateY(${breath + bounce - stepBob}px) rotate(${tilt}deg) scaleX(${flip ? -1 : 1})`,
+        transform: `translateX(${slide + shift}px) translateY(${breath + bounce - stepBob + body.hop}px) rotate(${tilt}deg) scaleX(${(flip ? -1 : 1) * (1 + body.squash * 0.7)}) scaleY(${1 - body.squash})`,
         transformOrigin: "50% 88%",
         opacity: Math.min(1, inT * 1.5) * (1 - outT),
         filter: "drop-shadow(0 20px 34px rgba(0,0,0,0.35))",
@@ -193,7 +210,7 @@ export const ChaiActor: React.FC<ChaiActorProps> = ({
           <path d="M178 318 L242 318 L250 452 L170 452 Z" fill={TEE} />
           {/* jacket shell */}
           <path
-            d="M150 316 Q138 320 132 352 L112 540 Q110 556 130 556 L290 556 Q310 556 308 540 L288 352 Q282 320 270 316 Q240 306 210 306 Q180 306 150 316 Z"
+            d="M150 316 Q138 320 132 352 L112 540 Q110 556 130 556 L290 556 Q310 556 308 540 L296 352 Q288 318 272 314 Q240 306 210 306 Q180 306 150 316 Z"
             fill="url(#arJacket)"
             stroke="#33512f"
             strokeWidth="4"
@@ -317,14 +334,16 @@ export const ChaiActor: React.FC<ChaiActorProps> = ({
         </g>
 
         {/* ── right arm + gestures + chai cup ── */}
-        <g transform={`rotate(${armAngle} 292 336)`}>
-          <path d="M292 336 Q312 398 304 462" fill="none" stroke="#33512f" strokeWidth="32" strokeLinecap="round" />
-          <path d="M292 336 Q312 398 304 462" fill="none" stroke={JACKET_DARK} strokeWidth="26" strokeLinecap="round" />
+        <g transform={`rotate(${armAngle} 288 340)`}>
+          {/* the sleeve starts at a point inside the jacket shell, so the rounded
+              top always overlaps fabric and no seam opens when the arm swings */}
+          <path d="M288 340 Q310 400 302 462" fill="none" stroke="#33512f" strokeWidth="34" strokeLinecap="round" />
+          <path d="M288 340 Q310 400 302 462" fill="none" stroke={JACKET_DARK} strokeWidth="28" strokeLinecap="round" />
           <path d="M296 396 Q310 402 306 420" fill="none" stroke="#33512f" strokeWidth="6" strokeLinecap="round" opacity={0.5 + Math.sin(frame / 15) * 0.15} />
           <ellipse cx="304" cy="470" rx="16" ry="15" fill="url(#arSkin)" stroke="#c98f63" strokeWidth="2.5" />
 
           {withCup && (
-            <g transform={`rotate(${cupRotate} 304 474) translate(${Math.sin(frame / 25) * 1.6} ${Math.sin(frame / 19) * 1.4})`}>
+            <g transform={`rotate(${cupRotate} 304 474) translate(${Math.sin(frame / 25) * 1.6 + sipNudge.x} ${Math.sin(frame / 19) * 1.4 + sipNudge.y})`}>
               {/* steam */}
               <path
                 d="M304 428 q11 -20 0 -40 q-11 -20 0 -40"

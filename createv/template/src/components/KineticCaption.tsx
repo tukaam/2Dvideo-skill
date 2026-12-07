@@ -65,7 +65,7 @@ const WordSpan: React.FC<WordSpanProps> = ({
         lineHeight: 1.25,
         opacity,
         transform: `translateY(${translateY}px) scale(${scale})`,
-        textShadow: "0 3px 8px rgba(0,0,0,0.65)",
+        textShadow: "0 3px 8px rgba(0,0,0,0.85), 0 0 18px rgba(0,0,0,0.55)",
         whiteSpace: "pre",
       }}
     >
@@ -148,6 +148,7 @@ export const KineticCaption: React.FC<BilingualCaptionProps> = ({
         gap: 14,
         zIndex: 100,
         pointerEvents: "none",
+        fontFamily: '"Arial", "Helvetica Neue", Helvetica, sans-serif',
       }}
     >
       {/* English line (always shown) */}

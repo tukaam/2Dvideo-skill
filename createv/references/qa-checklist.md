@@ -19,6 +19,9 @@ Run after the master render. Report only what you measured or opened.
 - [ ] No dead-still hold anywhere: a long pose still drifts/breathes.
 - [ ] Drawing rate matches the request (`--anim`), and lip-sync still reads at the chosen rate.
 - [ ] Frames inspected: the impact frame, the first frame of a whip-in, a mid-shot, and the loop seam.
+- [ ] No watermark / brand tag / channel bug anywhere: only subtitles and story text.
+- [ ] Characters fill the frame (a two-shot at ~56-62% of stage height, a solo at ~70%) - not tiny figures in an empty room.
+- [ ] Graphic-only beats (`focus: "none"`) are composed, not empty: headline + graphic + chapter bar, caption running and never colliding with the art.
 
 ## Content
 - [ ] **English captions** appear in every scene (Hindi audio never removes the English line; no Hindi-only frames).

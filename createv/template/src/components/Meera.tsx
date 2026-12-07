@@ -1,5 +1,6 @@
 import React from "react";
-import { useSteppedFrame } from "../motion/motionContext";
+import { useBeat, useSteppedFrame } from "../motion/motionContext";
+import { armPerformance, bodyPerformance, lookAt, weightShift } from "../motion/performance";
 import type { Gesture } from "../theme";
 
 /**
@@ -37,19 +38,16 @@ const HAIR = "#2b2320";
 const HAIR_LIGHT = "#453a33";
 const CLIP = "#ffe08a";
 
-/** Arm rotation (degrees). Meera's shoulder sits on her left, so outward is positive. */
-function gestureAngle(gesture: Gesture, frame: number): number {
-  switch (gesture) {
-    case "point":  return 32 + Math.sin(frame / 18) * 4;      // out to her left
-    case "wave":   return 142 + Math.sin(frame / 4.5) * 16;   // raised, waving
-    case "shrug":  return 20 + Math.sin(frame / 15) * 2.5;    // palms out
-    case "hold":   return 16 + Math.sin(frame / 20) * 2;
-    case "think":  return -130 + Math.sin(frame / 24) * 2;    // hand to the chin
-    case "sip":    return 18;
-    case "idle":
-    default:       return 4 + Math.sin(frame / 24) * 3;
-  }
-}
+/** Where the arm starts and where the gesture wants it to end up. */
+const POSE_M: Record<Gesture, { rest: number; target: number }> = {
+  idle:  { rest: 4,    target: 4 },
+  sip:   { rest: 4,    target: 18 },
+  point: { rest: 4,    target: 34 },
+  wave:  { rest: 4,    target: 146 },
+  shrug: { rest: 4,    target: 22 },
+  hold:  { rest: 4,    target: 18 },
+  think: { rest: 4,    target: -130 },
+};
 
 /** Smooth blink: 1 = open, 0 = closed (~5 frames every 2.8 s, offset from Aryan). */
 function blinkScale(frame: number): number {
@@ -70,23 +68,33 @@ export const Meera: React.FC<MeeraProps> = ({
   exit = 0,
 }) => {
   const frame = useSteppedFrame();
+  const beat = useBeat();
+  const lf = frame - beat.start;
+  const energy = beat.energy;
 
   /* ---------------------------------------------------------- idle life */
-  const breath = Math.sin(frame / 16 + 1) * 3.2;
-  const sway = Math.sin(frame / 30) * 1.8;
-  const headBob = Math.sin(frame / 21 + 2) * 2.2;
-  const headTurn = Math.sin(frame / 43 + 1.2) * 2.5;
+  const breath = Math.sin(frame / 16 + 1) * 4.8;
+  const sway = Math.sin(frame / 30) * 4.4;
+  const headBob = Math.sin(frame / 21 + 2) * 3.2;
+  const headTurn = Math.sin(frame / 43 + 1.2) * 3 + lookAt(lf, beat.hit - beat.start, beat.partner) * 9;
   const shake = expression === "panic" ? Math.sin(frame * 1.7) * 3.2 : 0;
   const blink = blinkScale(frame);
 
+  /* body performance: hop into the hit, squash on the landing, lean in */
+  const body = bodyPerformance(
+    { lf, hit: beat.hit - beat.start, energy, duration: beat.duration },
+    { hop: 28, lean: 3.8 }
+  );
+  const shift = weightShift(frame, 7);
+
   const tilt =
-    expression === "panic"
-      ? Math.sin(frame / 8) * 5
+    (expression === "panic"
+      ? Math.sin(frame / 8) * 6
       : expression === "happy"
-        ? Math.sin(frame / 14) * 3
+        ? Math.sin(frame / 14) * 4
         : expression === "surprised"
-          ? Math.sin(frame / 10) * 4
-          : Math.sin(frame / 30) * 1.6;
+          ? Math.sin(frame / 10) * 5
+          : Math.sin(frame / 30) * 2) + body.lean;
 
   /* --------------------------------------------------------- walk cycle */
   const ease = (v: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, v)), 3);
@@ -105,11 +113,18 @@ export const Meera: React.FC<MeeraProps> = ({
   const mouthRy = (expression === "panic" || expression === "surprised" ? 10 : 4) + talk * 6;
   const mouthRx = 12 + talk * 3;
 
-  const armAngle = gestureAngle(gesture, frame);
+  const poseM = POSE_M[gesture] ?? POSE_M.idle;
+  const playedM = armPerformance(gesture, poseM.rest, poseM.target, {
+    lf,
+    hit: beat.hit - beat.start,
+    energy,
+    duration: beat.duration,
+  });
+  const armAngle = gesture === "idle" ? 4 + Math.sin(frame / 24) * 3 : playedM.angle;
 
   /* secondary physics */
-  const hairSway = Math.sin(frame / 19) * 3.4;
-  const hemSway = Math.sin(frame / 18 + 0.6) * 3.5;
+  const hairSway = Math.sin(frame / 19) * 5;
+  const hemSway = Math.sin(frame / 18 + 0.6) * 4.6;
   const sweatT = (frame % 62) / 62;
   const sweatT2 = ((frame + 31) % 62) / 62;
   const sparkle = 0.55 + Math.sin(frame / 7) * 0.45;
@@ -125,7 +140,7 @@ export const Meera: React.FC<MeeraProps> = ({
         top: `calc(${y * 100}% - ${height / 2}px)`,
         width,
         height,
-        transform: `translateX(${slide}px) translateY(${breath - stepBob}px) rotate(${tilt}deg) scaleX(${flip ? -1 : 1})`,
+        transform: `translateX(${slide + shift}px) translateY(${breath - stepBob + body.hop}px) rotate(${tilt}deg) scaleX(${(flip ? -1 : 1) * (1 + body.squash * 0.7)}) scaleY(${1 - body.squash})`,
         transformOrigin: "50% 88%",
         opacity: Math.min(1, inT * 1.5) * (1 - outT),
         filter: "drop-shadow(0 20px 34px rgba(0,0,0,0.32))",
@@ -184,7 +199,7 @@ export const Meera: React.FC<MeeraProps> = ({
           <path d="M176 316 L244 316 L252 470 L168 470 Z" fill="#ffffff" opacity="0.96" />
           {/* cardigan shell */}
           <path
-            d="M148 318 Q136 322 130 354 L110 540 Q108 556 128 556 L292 556 Q312 556 310 540 L290 354 Q284 322 272 318 Q240 308 210 308 Q180 308 148 318 Z"
+            d="M148 316 Q134 320 126 352 L110 540 Q108 556 128 556 L292 556 Q312 556 310 540 L290 354 Q284 322 272 318 Q240 308 210 308 Q180 308 148 316 Z"
             fill="url(#mrCardigan)"
             stroke={CARDIGAN_LINE}
             strokeWidth="4"
@@ -368,12 +383,14 @@ export const Meera: React.FC<MeeraProps> = ({
         </g>
 
         {/* ── left arm + gestures ── */}
-        <g transform={`rotate(${armAngle} 124 340)`}>
-          <path d="M124 340 Q106 402 112 462" fill="none" stroke={CARDIGAN_LINE} strokeWidth="32" strokeLinecap="round" />
-          <path d="M124 340 Q106 402 112 462" fill="none" stroke={CARDIGAN_DARK} strokeWidth="26" strokeLinecap="round" />
-          <ellipse cx="112" cy="472" rx="16" ry="15" fill="url(#mrSkin)" stroke="#c99a78" strokeWidth="2.5" />
+        <g transform={`rotate(${armAngle} 130 342)`}>
+          {/* sleeve start sits inside the cardigan shell: the rounded top always
+              overlaps fabric, so the arm never reads as a separate limb */}
+          <path d="M130 342 Q112 404 118 462" fill="none" stroke={CARDIGAN_LINE} strokeWidth="34" strokeLinecap="round" />
+          <path d="M130 342 Q112 404 118 462" fill="none" stroke={CARDIGAN_DARK} strokeWidth="28" strokeLinecap="round" />
+          <ellipse cx="118" cy="472" rx="16" ry="15" fill="url(#mrSkin)" stroke="#c99a78" strokeWidth="2.5" />
           {/* sleeve cuff */}
-          <path d="M100 446 Q112 452 124 446" fill="none" stroke={CARDIGAN_LINE} strokeWidth="5" strokeLinecap="round" />
+          <path d="M106 446 Q118 452 130 446" fill="none" stroke={CARDIGAN_LINE} strokeWidth="5" strokeLinecap="round" />
         </g>
       </svg>
     </div>

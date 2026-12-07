@@ -1,6 +1,6 @@
 # /createv — Full Pipeline Reference
 
-Input: a single quoted topic, quote, story or promo line. Output: a 35–40 s vertical (9:16) anime short with **English subtitles** and a voiceover in the requested language (English by default).
+Input: a single quoted topic, quote, story or promo line. Output: a **60 s or longer** vertical (9:16) anime short with **English subtitles** and a voiceover in the requested language (English by default).
 
 ## Stage map
 
@@ -42,10 +42,16 @@ Because beats are roles rather than fixed scene numbers, decor and VFX follow th
 | Enhancement stack | `src/components/Layers.tsx` — depth haze, atmosphere (dust/petals/rain/embers), foreground (bokeh/dust/sparks), bloom, colour grade, halation |
 | Anime timing | `src/motion/timing.ts` — acting beat, smears, impact frames, hit point, drawing rate |
 | Motion FX | `src/components/Motion.tsx` — entrance, word reveal, smear, impact frame, motion trail, whip pan, moving hold |
+| Shot performance | `src/motion/performance.ts` — arm swing with anticipation/overshoot, body hop + squash, look-at, camera punch-ins and impact shake |
+| Beat furniture | `src/components/BeatGraphics.tsx` — role-specific moving graphics behind the cast |
+| Graphic-only beats | `src/components/KineticScene.tsx` — the composition used when a scene has `focus: "none"` |
 
 Every scene therefore has its own palette + backdrop + camera move + gesture pair, while the locked cast (`assets/HeroCharacter.tsx`, `assets/Meera.tsx`) keeps the same design. A generator post-pass guarantees at least half the beats (min 5) are two-shots so no video turns into a monologue.
 
 A repeated role (a 60 s cut repeats several) rotates palette, backdrop and camera so the same beat never returns looking identical.
+
+### When a beat has no cast
+Three roles — `truth`, `proof`, `count` — read better as motion design than as dialogue: a stamp, a bar chart, a countdown. Those scenes are generated with `focus: "none"`, and `Scene.tsx` renders `KineticScene` instead of a cast-decorated stage: a headline slams in on the hit frame, the graphic builds with the beat, rings expand from the centre, a chapter bar tracks the shot, and the caption still runs. `--all-cast` disables this and keeps Aryan and Meera in every shot. The scene prompt mirrors the choice (`L2 CAST LOCK — none this beat`), so a still generator does not paint characters into a graphic frame.
 
 ## Enhancement layer stack (per beat)
 
@@ -63,10 +69,14 @@ backdrop → depth haze → decor/VFX → cast
 | Element | Rule |
 |---|---|
 | Acting beat | anticipation (−18%) → action (`easeOutQuint`) → overshoot (+8%) → settle |
+| Performance | the arm swings from its rest pose into the gesture on the hit, the body hops and squashes, the head turns to the person being addressed |
+| Second beat | shots longer than 100 frames get a smaller reprise beat at hit + 58 |
+| Weight shift | slow ±9 px side-to-side all shot long, so a pose is never a still |
 | Hit point | action lands at 34% of the shot |
-| Smear | 1 frame (2 max), stretch along travel, squash across, trailing-edge anchor |
+| Smear | 1 frame (2 max), stretch along travel, squash across, anchored on the character's own centre |
 | Impact frame | 1–2 frames, invert + focus lines starting outside the cast silhouette |
-| Whip pan | 6 frames, 22% travel, 7 px → 0 blur |
+| Whip pan | every cut: 5–6 frames, 22% travel, 16% scale-up so no gap, blur 7 px → 0 |
+| Camera | punch-in on the hit (+4.5%) + 6-frame impact shake, on top of the scene's own move |
 | Drawing rate | `smooth` 30/s · `twos` 15/s · `threes` 10/s (`--anim`) |
 | Holds | always a moving hold — drift, never a freeze |
 
@@ -74,7 +84,7 @@ Details and the frame-budget table: `animation-timing.md`.
 
 ## Scene prompt sheet requirements
 
-For each micro-scene: timestamp & duration; VO/audio sync + SFX; camera & motion; **timing** (drawing rate, hit point, impact, whip); palette + backdrop; gesture pair + expressions; master 2D prompt; the enhancement layer stack (`L1`–`L11`); negative prompt. Locked character prompts are pasted verbatim (see `cast-bible.md`) with only action/expression, camera and background changed.
+For each micro-scene: timestamp & duration; VO/audio sync + SFX; camera & motion; **timing** (drawing rate, hit point, impact, whip); palette + backdrop; gesture pair + expressions; master 2D prompt; the enhancement layer stack (`L1`–`L11`); negative prompt. Locked character prompts are pasted verbatim (see `cast-bible.md`) with only action/expression, camera and background changed. For a `focus: "none"` beat, `L2` and `L9` say so — no faces, no hands, the graphic carries the frame.
 
 ## Timing math
 

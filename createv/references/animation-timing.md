@@ -81,12 +81,65 @@ Implementation: characters read `useSteppedFrame()` from
 `src/motion/motionContext.tsx`, which quantises the frame but leaves everything
 else alone. No character component needs to know about it.
 
-## Holds
+## The performance (what the cast does, per shot)
 
+A pose that simply exists for four seconds is a still image. Every shot is built
+as a performance, in `src/motion/performance.ts`:
+
+| Beat | What happens |
+|---|---|
+| Rest | the arm hangs, the body breathes, the weight shifts ±9 px |
+| Anticipation | the arm travels *the other way* for 2–6 frames |
+| Action | the arm swings into the gesture in 9 frames (14 for sip/think) |
+| Overshoot | it passes the pose by 6–12% and settles |
+| Hop | the body jumps 26 px into the hit, lands, squashes 7% |
+| Reprise | after ~30 frames a second, smaller beat keeps the pose alive |
+| Look | the head turns toward the person being addressed |
+
+The scene hands each character a **beat** (`start`, `duration`, `hit`, `energy`,
+`partner`) through `BeatProvider`; the character does the rest. `energy` comes
+from the narrative role — a hook or countdown performs at 1.5, a quiet pause at
+0.85 — and scales the speed, the hop and the camera punch together, so an
+exciting beat is faster in every department at once.
+
+Everything around the cast moves too: `BeatGraphics.tsx` gives each role moving
+furniture (chevrons on a hook, a grinding cog on the cost, coins on a win, a
+"MYTH" stamp on the truth beat, a swinging arrow on the shift), and the camera
+punches in +4.5% on the hit with a 6-frame shake on top of its own push/pull.
+
+## Beats without the cast
+
+Three roles (`truth`, `proof`, `count`) are generated with `focus: "none"`. They
+are not a stage with nobody on it: `src/components/KineticScene.tsx` composes
+them as motion design, so a chart or a countdown reads better than two people
+describing it — and the cast's return in the next shot feels like an entrance.
+
+| Element | Rule |
+|---|---|
+| Headline | slams in 0.74 → 1.0 scale with overshoot over ~9 frames, then drifts |
+| Graphic | builds on the hit: bars grow, cards slide in, the stamp lands from 2.8× |
+| Rings | three rings expand from the centre across the shot, fading as they grow |
+| Chapter bar | a hairline at the top edge fills with the shot's progress |
+| Wipe | one diagonal light band crosses the frame in the first ~30% |
+| Caption | unchanged — English subtitles run through every shot |
+
+`--all-cast` turns this off and keeps both characters in every shot.
+
+## Holds
 A long pose is never frozen — it *drifts* ("moving hold"). `Hold` in
 `Motion.tsx` adds a slow sine on Y and a fraction of a degree of rotation, and the
 characters already breathe and sway. A dead-still frame reads as a rendering
 freeze.
+
+## Rig joints (why the arms stay attached)
+
+A limb that only rotates at its outer edge opens a seam against the body the
+moment it swings — the arm reads as a floating tube. In `ChaiActor.tsx` and
+`Meera.tsx` both shoulder pivots sit **inside** the jacket/cardigan silhouette
+and the sleeve is a round-capped stroke starting at that pivot, so the joint
+stays enclosed at every angle (wave −122°, point −46°, sip +120°). No shoulder
+pad circle is needed: a real seam-hiding shape at a frame edge always reads as a
+stuck-on ball rather than fabric.
 
 ## Entrances and exits
 

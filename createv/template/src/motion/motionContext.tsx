@@ -32,3 +32,37 @@ export const useSteppedFrame = (): number => {
   const rate = useDrawingRate();
   return onRate(frame, rate);
 };
+
+/**
+ * BeatContext — where inside the shot the cast is.
+ *
+ * The character components need to know when their shot started, when the action
+ * lands and how energetic the beat is, so they can *perform* instead of holding
+ * one pose for four seconds. The scene supplies it once; the cast reads it.
+ */
+export interface BeatInfo {
+  /** global frame the shot starts on */
+  start: number;
+  /** shot length in frames */
+  duration: number;
+  /** global frame the action lands on */
+  hit: number;
+  /** 0.7 calm … 1.6 hype */
+  energy: number;
+  /** which side the partner is on (-1 left, 1 right, 0 alone) */
+  partner: -1 | 0 | 1;
+}
+
+export const BeatContext = React.createContext<BeatInfo>({
+  start: 0,
+  duration: 120,
+  hit: 41,
+  energy: 1,
+  partner: 0,
+});
+
+export const BeatProvider: React.FC<{ beat: BeatInfo; children: React.ReactNode }> = ({ beat, children }) => (
+  <BeatContext.Provider value={beat}>{children}</BeatContext.Provider>
+);
+
+export const useBeat = (): BeatInfo => React.useContext(BeatContext);

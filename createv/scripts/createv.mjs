@@ -58,7 +58,7 @@ const argv = parseArgs(process.argv.slice(2));
 const topicRaw = argv._.join(" ").trim();
 if (!topicRaw) {
   console.error(
-    'Usage: node scripts/createv.mjs "<TOPIC>" [--out <dir>] [--render] [--still] [--frames <n>] [--seconds 60] [--genre <name>] [--anim smooth|twos|threes|auto]'
+    'Usage: node scripts/createv.mjs "<TOPIC>" [--out <dir>] [--render] [--still] [--frames <n>] [--seconds 60] [--genre <name>] [--anim smooth|twos|threes|auto] [--all-cast]'
   );
   process.exit(1);
 }
@@ -221,6 +221,15 @@ const LOOKS = {
   demo:  { palette: "cyber",   backdrop: "studio",  focus: "aryan",  cameraMove: "pan-left",  aExpr: "smirk", gA: "hold" },
   ask:   { palette: "sand",    backdrop: "rooftop", focus: "both",   cameraMove: "push",      aExpr: "calm", gA: "shrug", mExpr: "focused", gM: "think" },
 };
+
+/**
+ * Beats that land harder without the cast: a countdown, a bar chart, a "MYTH"
+ * stamp. Those shots are built by KineticScene as motion design, so the video
+ * changes texture instead of holding two people on screen for a minute. The
+ * cast is still the host of every video; these are accents. `--all-cast` turns
+ * them off.
+ */
+const CAST_FREE_ROLES = ["proof", "count", "truth"];
 
 const GENRES = {
   comparison: {
@@ -488,16 +497,23 @@ function drawingRateFor(anim, genreKey) {
  * can be reused by a still generator or read by a human.
  */
 function promptLayers({ beat, role, paletteKey, backdrop, cameraMove, focus, gestureA, gestureM, aryanExpression, meeraExpression, layers, timing }) {
+  const castFree = focus === "none";
   return [
     `L1 SUBJECT — ${beat} (beat: ${role}).`,
-    `L2 CAST LOCK — Aryan: young Indian anime guy (22), messy jet-black hair with soft brown highlights, thin round silver glasses, oversized sage-green utility jacket over a black crew-neck tee, warm white ceramic chai cup. Meera: young Indian anime girl (21), shoulder-length dark wavy hair with a pastel-yellow hairclip, expressive dark-brown eyes, cream-and-lavender cardigan over a white top.`,
+    castFree
+      ? `L2 CAST LOCK — none this beat: no characters in frame, no faces, no hands. The beat is carried by type and graphics, so the video gets a change of texture.`
+      : `L2 CAST LOCK — Aryan: young Indian anime guy (22), messy jet-black hair with soft brown highlights, thin round silver glasses, oversized sage-green utility jacket over a black crew-neck tee, warm white ceramic chai cup. Meera: young Indian anime girl (21), shoulder-length dark wavy hair with a pastel-yellow hairclip, expressive dark-brown eyes, cream-and-lavender cardigan over a white top.`,
     `L3 WORLD — ${backdrop} set in the ${paletteKey} palette, 90s retro anime with Makoto Shinkai lighting, crisp cel-shaded lineart.`,
     `L4 DEPTH — depth haze at ${layers.haze} behind the cast, parallax on a ${cameraMove} camera.`,
     `L5 ATMOSPHERE — ${layers.atmosphere} particles drifting through the air.`,
     `L6 FOREGROUND — blurred ${layers.foreground} passing in front of the lens.`,
     `L7 LIGHT — bloom ${layers.bloom}, halation ${layers.halation}, rim light from the palette accent.`,
     `L8 GRADE — ${layers.grade} grade, vignette, 5% film grain.`,
-    `L9 STAGING — ${focus} in frame, Aryan ${aryanExpression} gesture ${gestureA}, Meera ${meeraExpression} gesture ${gestureM}.`,
+    `L9 STAGING — ${
+      castFree
+        ? `graphic-only frame: a hard-cut motion-design beat, headline slams in at the hit frame and the graphic builds with it`
+        : `${focus} in frame, Aryan ${aryanExpression} gesture ${gestureA}, Meera ${meeraExpression} gesture ${gestureM}`
+    }.`,
     `L10 TIMING — ${timing.drawingRate === 1 ? "on ones (full frame rate)" : `drawn on ${timing.drawingRate === 2 ? "twos" : "threes"} (${Math.round(30 / timing.drawingRate)} drawings/s)`}; ${timing.anticipationFrames}f anticipation, ${timing.actionFrames}f action, ${Math.round(timing.overshoot * 100)}% overshoot, ${timing.settleFrames}f settle; action lands at ${Math.round(timing.hitAt * 100)}% of the shot${timing.impact ? "; 2-frame impact frame (invert + focus lines)" : ""}${timing.whipIn ? "; 6-frame whip-pan entrance with motion blur" : ""}.`,
     `L11 NEGATIVE — ${NEGATIVE}.`,
   ];
@@ -570,6 +586,8 @@ function buildScenes(topic, opts = {}) {
     const gestureM = look.gM ?? "idle";
     const aryanExpression = look.aExpr ?? "calm";
     const meeraExpression = look.mExpr ?? "focused";
+    /* A few beats are graphic-only. `--all-cast` keeps the cast in every shot. */
+    const focus = !argv.flags["all-cast"] && CAST_FREE_ROLES.includes(role) ? "none" : look.focus;
     const durationSeconds = shotSeconds;
     const startSeconds = i * shotSeconds;
 
@@ -614,7 +632,7 @@ function buildScenes(topic, opts = {}) {
       paletteKey,
       backdrop,
       cameraMove,
-      focus: look.focus,
+      focus,
       gestureA,
       gestureM,
       aryanExpression,
@@ -639,8 +657,8 @@ function buildScenes(topic, opts = {}) {
       durationSeconds,
       voEn: composeLine([beat.line], durationSeconds),
       voHi: fitLine(ROLES_HI[role] || "स्मार्ट तरीका अपनाओ।", durationSeconds, 0.2),
-      speaker: look.focus === "meera" ? "MEERA" : look.focus === "aryan" ? "ARYAN" : i % 2 === 0 ? "MEERA" : "ARYAN",
-      captionColor: look.focus === "meera" ? "pastel-yellow" : "mint-cyan",
+      speaker: focus === "meera" ? "MEERA" : focus === "aryan" ? "ARYAN" : i % 2 === 0 ? "MEERA" : "ARYAN",
+      captionColor: focus === "meera" ? "pastel-yellow" : "mint-cyan",
       sfx: shot.sfx,
       camera: shot.camera,
       prompt: shot.prompt,
@@ -651,7 +669,7 @@ function buildScenes(topic, opts = {}) {
       palette: paletteKey,
       backdrop,
       cameraMove,
-      focus: look.focus,
+      focus,
       gestureA,
       gestureM,
       aryanExpression,
@@ -669,9 +687,10 @@ function buildScenes(topic, opts = {}) {
 
   /* Keep the duo on screen. A video that leaves one character alone for 8 of
      10 beats stops feeling like a two-hander, so promote evenly spaced solo
-     beats to two-shots until at least half the scenes (min 5) show both. */
+     beats to two-shots until at least half the scenes (min 5) show both.
+     Graphic-only beats ("none") are never promoted — variety is the point. */
   const target = Math.max(5, Math.round(scenes.length * 0.5));
-  const solos = scenes.map((s, i) => (s.focus === "both" ? -1 : i)).filter((i) => i >= 0);
+  const solos = scenes.map((s, i) => (s.focus === "meera" || s.focus === "aryan" ? i : -1)).filter((i) => i >= 0);
   const twoShots = scenes.filter((s) => s.focus === "both").length;
   const need = Math.max(0, Math.min(solos.length, target - twoShots));
   for (let k = 0; k < need; k += 1) {

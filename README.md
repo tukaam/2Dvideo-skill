@@ -55,6 +55,9 @@ Non-negotiable motion rules:
 - **Secondary physics** — hair strands, jacket/cardigan hems and sleeves sway; chai steam curls; sweat-drops fly on panic; sparkles twinkle on wins.
 - **Genre-appropriate 2D VFX** — speed lines, dark comedic aura, sunbeams, chibi burst, impact flash.
 - **Dynamic world** — palette, backdrop, camera move and lighting change per beat while the cast design stays fixed.
+- **Every shot performs** — the arm swings from rest into the gesture (anticipation → overshoot → settle), the body hops and squashes on the hit, the head turns to whoever is speaking; a shot over ~3.3 s gets a second, smaller beat so no pose is ever held still.
+- **The camera plays too** — every cut opens on a 5–6 frame whip pan, and the camera punches in (+4.5%) with a short impact shake on each beat's hit frame.
+- **Some beats drop the cast on purpose** — a countdown, a bar chart or a "MYTH" stamp is composed as motion design (`KineticScene.tsx`) so the video changes texture; `--all-cast` keeps both characters in every shot.
 
 ## Quick start (use it directly)
 
@@ -91,6 +94,9 @@ node createv/scripts/createv.mjs "your topic" --out ./out/demo --render
 
 # longer cut with the cast drawn on twos (TV-anime look)
 node createv/scripts/createv.mjs "your topic" --out ./out/demo --seconds 90 --anim twos --render
+
+# keep Aryan and Meera in every single shot (no graphic-only beats)
+node createv/scripts/createv.mjs "your topic" --out ./out/demo --all-cast --render
 
 # same video but Hindi voiceover (subtitles stay English)
 node createv/scripts/createv.mjs "your topic in Hindi" --out ./out/demo --render
