@@ -1,24 +1,27 @@
 ---
 name: createv
-description: Slash-command style video factory. Use when the user runs `/createv "<topic or quote>"` or asks to turn a topic, quote, idea or day-specific input into a finished 2D anime-style vertical (9:16) short video for YouTube Shorts / Instagram Reels / TikTok, with the recurring cast Aryan & Meera. English subtitles on screen; the voiceover language is English by default and switches when the prompt names a language (e.g. "in Hindi"). Voiceovers are generated with Kitten TTS 2 Pico (KittenML/kitten-tts-2-pico). This skill orchestrates four skill families end-to-end — absolute (dhruvjainin) for phase-gated build + quality, content-skills (vyralcontent) for hooks + script, video-director (win4r) for treatment, timeline and scene-by-scene prompt sheet, and remotion-dev skills for the actual Remotion 1080x1920 / 30fps render. It produces script → scene prompt sheet → rendered MP4 and verifies the output.
-version: 1.1.0
+description: Slash-command style video factory. Use when the user runs `/createv "<topic or quote>"` or asks to turn any idea, quote, story, explainer, myth, listicle, comparison, promo or motivational script into a finished 2D anime-style vertical (9:16) short for YouTube Shorts / Instagram Reels / TikTok, with the recurring locked cast Aryan & Meera. English subtitles on screen; the voiceover language is English by default and switches when the prompt names a language (e.g. "in Hindi"). Voiceovers are generated with Kitten TTS 2 Pico (KittenML/kitten-tts-2-pico). This skill orchestrates four skill families end-to-end — absolute (dhruvjainin) for phase-gated build + quality, content-skills (vyralcontent) for hooks + script, video-director (win4r) for treatment, timeline and scene-by-scene prompt sheet, and remotion-dev skills for the actual Remotion 1080x1920 / 30fps render. It produces script → scene prompt sheet → rendered MP4 and verifies the output.
+version: 1.2.0
 ---
 
 # /createv — Topic → 2D Anime Short (English subtitles · language-aware voiceover)
 
-You are the **video factory**. A single quoted line is enough input. Everything else — hook, bilingual banter, 10–12 shot list, characters, captions, VFX, render, QA — is supplied by this skill and the four skill families it composes.
+You are the **video factory**. A single quoted line is enough input. Everything else — genre shape, hook, script, 10-shot storyboard, locked characters, animated motion, 2D VFX, captions, render, QA — is supplied by this skill and the four skill families it composes.
 
 **Input signature**
 
 ```
-/createv "<topic / wasteful habit / quote>"
+/createv "<any topic / quote / story / explainer / promo>"
 ```
 Examples:
 ```
 /createv "Hard work is overrated when you ignore tools that already exist..."
 /createv "100 people driving solo cars in traffic vs. taking the metro"
-/createv "Buying gym equipment that collects dust vs. a shared community gym"
+/createv "The myth of 10,000 hours"
+/createv "Discipline is choosing what you want most over what you want now"
 ```
+
+The skill is **not tied to one script shape**. It auto-detects a story genre from the prompt (or takes `--genre`) and fills that genre's 10-beat structure: `explainer`, `comparison`, `listicle`, `story`, `myth`, `promo`, `motivation`, `quote`.
 
 If no topic is given, ask exactly one question: *"What topic or quote should the Short be about?"* Then proceed.
 
@@ -67,13 +70,35 @@ Voice: energetic, expressive, fast-talking mezzo-soprano.
 
 Caption colour code: **MEERA** = white + warm pastel-yellow/coral highlights · **ARYAN** = white + mint-cyan highlights.
 
+### Universal character, motion & world engine (applies to every genre)
+
+Runtime anchors — the cast is code, not a per-video prompt:
+
+| Piece | File |
+|---|---|
+| Aryan (host) | `template/assets/HeroCharacter.tsx` → `components/ChaiActor.tsx` |
+| Meera | `template/assets/Meera.tsx` → `components/Meera.tsx` |
+| Palettes / backdrop + motion types | `src/theme.ts` |
+| Scenery | `src/components/Backdrop.tsx` |
+| 2D VFX library | `src/components/Vfx.tsx` |
+
+Every composition imports the host from `assets/HeroCharacter.tsx`. Non-negotiable motion rules:
+
+- **No static poses.** Every scene uses breathing, weight shift and body sway plus at least one of: walk-in/out, head turn, lean-in, hand gesture, comedic bounce.
+- **Lip / jaw movement** on the speaker's line (`speaking` prop), blinking on both characters (offset so they never sync), glasses glint on Aryan.
+- **Secondary physics.** Hair strands, cardigan/jacket hems and sleeves sway; chai steam curls; anime sweat-drops fly (panic) and sparkles twinkle (success).
+- **2D anime VFX by mood.** Speed lines for hooks/countdowns, dark comedic aura for panic, sunbeams for cozy beats, chibi burst + sparkles for wins.
+- **Dynamic world.** Every scene carries its own `palette`, `backdrop`, `cameraMove`, `focus`, `gestureA/M` and expressions, so the environment, lighting and colour shift with the script while the two character designs stay recognizable.
+
+Scene sheet must print each scene's `palette`, `backdrop`, gesture pair and camera move (the generator already writes these into `content/scene-sheet.md`).
+
 ---
 
 ## Pipeline (run in order; gate after each phase)
 
 ### Phase 0 — Intake & spec (absolute gate)
-1. Parse the quoted topic into: `TOPIC` (the wasteful habit) and `SMART_ALTERNATIVE`.
-2. Apply the **absolute** discipline: write a 5-line spec (`spec.md`) — one-sentence promise, target platform, duration (35–40 s), languages (EN + HI), success criteria (renders, loops, captions legible, both languages present). Do not start building until the spec exists.
+1. Parse the quoted input: pick the **genre** (`--genre` wins, otherwise auto-detect), then extract the hook subject and the contrast/lesson the video lands on. For a pure quote, keep the quote as the hook and explain its bite.
+2. Apply the **absolute** discipline: write a 5-line spec (`spec.md`) — one-sentence promise, target platform, duration (35–40 s), languages (EN + HI), success criteria (renders, loops, captions legible, character motion visible, palettes/backgrounds change, audio present). Do not start building until the spec exists.
 
 ### Phase 1 — Hooks & bilingual script (content-skills gate)
 Use **viral-short-form** + **viral-hooks** to produce:
@@ -101,9 +126,9 @@ Persist to `content/scene-sheet.md` and `content/timeline.json`.
 Use **remotion-best-practices**, **remotion-create**, **remotion-markup**, **remotion-captions**:
 - 1080×1920 (9:16), 30 fps, total frames = Σ(seconds × 30) ≈ 1050–1200.
 - Modular `<Sequence>` / scene architecture; one component per micro-scene driven by exact frame counts.
-- Recurring **Aryan** and **Meera** components (locked design from the cast bible) with expression + `spring()` motion.
-- Kinetic bilingual captions (word-by-word, colour-coded per speaker) in the safe center-lower zone.
-- Anime VFX: manga speed-lines, vignette glow, film grain, whip-pans/flash cuts.
+- Recurring locked **Aryan** (`assets/HeroCharacter.tsx`) and **Meera** (`assets/Meera.tsx`) components with expression + motion props (`gesture`, `speaking`, `enter`) — never redraw the cast per scene.
+- Kinetic **English** captions (word-by-word, colour-coded per speaker) in the safe center-lower zone.
+- Anime VFX from `components/Vfx.tsx` + palette/backdrop per scene from `theme.ts`.
 - Seamless loop: final 15 frames match frame 0.
 
 **Audio is built automatically with Kitten TTS 2 Pico.** The scaffolder:
@@ -134,7 +159,7 @@ The scaffold exists in `template/`. **Fastest path: run the scaffolder**:
 node scripts/createv.mjs "<TOPIC>" --out ./out/<slug> --render
 ```
 
-Flags: `--out <dir>` (default `./out/<slug>`), `--render` (render MP4), `--still` (render one PNG), `--lang en|hi` (voiceover language; auto-detected from the prompt when omitted), `--tts auto|kitten|sapi` (voice engine), `--dual-audio` (also emit `video_dual_audio.mkv` with both EN + HI tracks), `--fps 30`, `--width 1080`, `--height 1920`, `--frames <n>` (limit render for a quick draft). Without `--render`/`--still` it only writes the project + content files.
+Flags: `--out <dir>` (default `./out/<slug>`), `--render` (render MP4), `--still` (render one PNG), `--genre explainer|comparison|listicle|story|myth|promo|motivation|quote` (auto-detected when omitted), `--theme warm|cool|neon|calm|editorial` (palette family), `--palette <key>` (force one palette), `--backdrop studio|room|city|transit|rooftop|space|grid|paper` (force one backdrop), `--lang en|hi` (voiceover language; auto-detected from the prompt when omitted), `--tts auto|kitten|sapi` (voice engine), `--dual-audio` (also emit `video_dual_audio.mkv` with both EN + HI tracks), `--fps 30`, `--width 1080`, `--height 1920`, `--frames <n>` (limit render for a quick draft), `--slug <name>`. Without `--render`/`--still` it only writes the project + content files.
 
 If you hand-author instead, copy `template/` to `out/<slug>/`, overwrite `src/scenesConfig.ts` with captions from Phase 1/2, then:
 

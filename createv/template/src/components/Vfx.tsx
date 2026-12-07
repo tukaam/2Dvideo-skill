@@ -1,16 +1,22 @@
 import React from "react";
-import { useCurrentFrame, interpolate } from "remotion";
+import { useCurrentFrame } from "remotion";
 
 /**
- * SpeedLines — radial manga speed-lines that emanate from screen center.
- * Intensity 0..1 controls opacity; lines slowly rotate.
+ * Vfx.tsx — 2D anime effects library.
+ *
+ * Every effect is pure frame-driven SVG/CSS so it renders deterministically
+ * inside Remotion (no CSS animations, no network, no random seeds).
  */
+
+/* ------------------------------------------------------------ speed lines */
 export const SpeedLines: React.FC<{
   intensity?: number;
   color?: string;
   count?: number;
   spinSpeed?: number;
-}> = ({ intensity = 0.35, color = "#ffffff", count = 14, spinSpeed = 2 }) => {
+  /** radial bursts out of centre, or one-directional streaks */
+  direction?: "radial" | "horizontal" | "vertical" | "diagonal";
+}> = ({ intensity = 0.35, color = "#ffffff", count = 14, spinSpeed = 2, direction = "radial" }) => {
   const frame = useCurrentFrame();
   const rotation = (frame * spinSpeed) % 360;
   const opacity = Math.min(1, Math.max(0, intensity));
@@ -22,26 +28,35 @@ export const SpeedLines: React.FC<{
         inset: 0,
         overflow: "hidden",
         pointerEvents: "none",
-        zIndex: 8,
+        zIndex: 2,
         opacity,
-        transform: `rotate(${rotation}deg)`,
+        transform: direction === "radial" ? `rotate(${rotation}deg)` : undefined,
       }}
     >
       {Array.from({ length: count }).map((_, i) => {
-        const angle = (360 / count) * i;
+        const base = (360 / count) * i;
+        const angle =
+          direction === "radial"
+            ? base
+            : direction === "horizontal"
+              ? 0
+              : direction === "vertical"
+                ? 90
+                : 45;
         return (
           <div
             key={i}
             style={{
               position: "absolute",
-              top: "50%",
-              left: "50%",
-              width: "160%",
-              height: 8,
-              marginTop: -4,
-              background: `linear-gradient(90deg, transparent 0%, ${color} 45%, ${color} 55%, transparent 100%)`,
-              transformOrigin: "0 50%",
+              top: direction === "radial" ? "50%" : `${(i / count) * 100}%`,
+              left: direction === "radial" ? "50%" : 0,
+              width: direction === "radial" ? "160%" : "100%",
+              height: 6,
+              marginTop: -3,
+              background: `linear-gradient(90deg, transparent 0%, ${color} 38%, ${color} 62%, transparent 100%)`,
+              transformOrigin: direction === "radial" ? "0 50%" : "0 50%",
               transform: `rotate(${angle}deg)`,
+              opacity: 0.55 + Math.sin(frame / 12 + i) * 0.35,
             }}
           />
         );
@@ -50,9 +65,7 @@ export const SpeedLines: React.FC<{
   );
 };
 
-/**
- * VignetteGlow — dark radial vignette + colored corner glow.
- */
+/* --------------------------------------------------------------- vignette */
 export const VignetteGlow: React.FC<{
   strength?: number;
   color?: string;
@@ -74,12 +87,9 @@ export const VignetteGlow: React.FC<{
   );
 };
 
-/**
- * FilmGrain — subtle animated grain overlay for anime texture.
- */
+/* ------------------------------------------------------------- film grain */
 export const FilmGrain: React.FC<{ opacity?: number }> = ({ opacity = 0.07 }) => {
   const frame = useCurrentFrame();
-  // shift grain position each frame for shimmer
   const ox = (frame * 37) % 200;
   const oy = (frame * 53) % 200;
   return (
@@ -96,5 +106,173 @@ export const FilmGrain: React.FC<{ opacity?: number }> = ({ opacity = 0.07 }) =>
         backgroundPosition: `${ox}px ${oy}px`,
       }}
     />
+  );
+};
+
+/* --------------------------------------------------------------- sparkles */
+export const AnimeSparkles: React.FC<{
+  count?: number;
+  color?: string;
+  /** 0..1 how strongly they twinkle */
+  strength?: number;
+}> = ({ count = 10, color = "#ffffff", strength = 1 }) => {
+  const frame = useCurrentFrame();
+  return (
+    <div style={{ position: "absolute", inset: 0, pointerEvents: "none", zIndex: 70 }}>
+      {Array.from({ length: count }).map((_, i) => {
+        const seed = i * 37.7;
+        const x = 8 + ((seed * 13) % 84);
+        const y = 10 + ((seed * 29) % 70) + Math.sin(frame / 34 + i) * 2.5;
+        const tw = Math.max(0, Math.sin(frame / 9 + i * 1.7));
+        const size = 10 + (i % 4) * 6;
+        return (
+          <div
+            key={i}
+            style={{
+              position: "absolute",
+              left: `${x}%`,
+              top: `${y}%`,
+              width: size,
+              height: size,
+              opacity: tw * strength,
+              transform: `scale(${0.5 + tw * 0.7}) rotate(${frame * 2 + i * 30}deg)`,
+            }}
+          >
+            {/* four-point anime star */}
+            <svg viewBox="0 0 24 24" width="100%" height="100%">
+              <path d="M12 0 L14.5 9.5 L24 12 L14.5 14.5 L12 24 L9.5 14.5 L0 12 L9.5 9.5 Z" fill={color} />
+            </svg>
+          </div>
+        );
+      })}
+    </div>
+  );
+};
+
+/* ---------------------------------------------------------- comedic aura */
+export const DarkAura: React.FC<{ intensity?: number; color?: string }> = ({
+  intensity = 0.5,
+  color = "#7c3aed",
+}) => {
+  const frame = useCurrentFrame();
+  return (
+    <div
+      style={{
+        position: "absolute",
+        left: "50%",
+        bottom: "18%",
+        width: 760,
+        height: 900,
+        marginLeft: -380,
+        pointerEvents: "none",
+        zIndex: 2,
+        background: `radial-gradient(ellipse at 50% 70%, ${color}66 0%, ${color}22 40%, transparent 70%)`,
+        filter: "blur(18px)",
+        opacity: intensity * (0.75 + Math.sin(frame / 9) * 0.25),
+        transform: `scale(${1 + Math.sin(frame / 20) * 0.03})`,
+      }}
+    />
+  );
+};
+
+/* ---------------------------------------------------------- impact frame */
+export const ImpactFlash: React.FC<{ color?: string; frames?: number }> = ({
+  color = "#ffffff",
+  frames = 4,
+}) => {
+  const frame = useCurrentFrame();
+  // First few frames of a scene pop a flash
+  const first = Math.max(0, 1 - frame / frames);
+  if (first <= 0) return null;
+  return (
+    <div
+      style={{
+        position: "absolute",
+        inset: 0,
+        background: color,
+        opacity: first * 0.85,
+        pointerEvents: "none",
+        zIndex: 190,
+      }}
+    />
+  );
+};
+
+/* ------------------------------------------------------- shine / sunbeams */
+export const SunBeams: React.FC<{ color?: string; intensity?: number }> = ({
+  color = "#fff3c4",
+  intensity = 0.35,
+}) => {
+  const frame = useCurrentFrame();
+  return (
+    <div
+      style={{
+        position: "absolute",
+        inset: -140,
+        pointerEvents: "none",
+        zIndex: 2,
+        background: `conic-gradient(from ${170 + Math.sin(frame / 80) * 10}deg at 72% 6%, ${color}cc, transparent 18%, transparent 40%, ${color}77 52%, transparent 64%)`,
+        filter: "blur(26px)",
+        opacity: intensity,
+      }}
+    />
+  );
+};
+
+/* ------------------------------------------------------------ chibi burst */
+export const ChibiBurst: React.FC<{ color?: string }> = ({ color = "#ffd27a" }) => {
+  const frame = useCurrentFrame();
+  return (
+    <div style={{ position: "absolute", inset: 0, pointerEvents: "none", zIndex: 2 }}>
+      {Array.from({ length: 12 }).map((_, i) => {
+        const a = (360 / 12) * i + frame * 1.6;
+        const r = 220 + Math.sin(frame / 8 + i) * 26;
+        return (
+          <div
+            key={i}
+            style={{
+              position: "absolute",
+              left: `calc(50% + ${Math.cos((a * Math.PI) / 180) * r}px)`,
+              top: `calc(55% + ${Math.sin((a * Math.PI) / 180) * r}px)`,
+              width: 12,
+              height: 12,
+              borderRadius: "50%",
+              background: color,
+              opacity: 0.65 + Math.sin(frame / 6 + i) * 0.3,
+            }}
+          />
+        );
+      })}
+    </div>
+  );
+};
+
+/* --------------------------------------------------------- anime sweat 🌢 */
+export const SweatDrop: React.FC<{ x?: number; y?: number; size?: number }> = ({
+  x = 0.62,
+  y = 0.24,
+  size = 44,
+}) => {
+  const frame = useCurrentFrame();
+  const t = (frame % 54) / 54;
+  return (
+    <div
+      style={{
+        position: "absolute",
+        left: `${x * 100}%`,
+        top: `${y * 100}%`,
+        width: size,
+        height: size,
+        pointerEvents: "none",
+        zIndex: 80,
+        opacity: (1 - t) * 0.9,
+        transform: `translateY(${t * 60}px) scale(${1 - t * 0.2})`,
+      }}
+    >
+      <svg viewBox="0 0 24 32" width="100%" height="100%">
+        <path d="M12 0 C12 0 24 16 24 21 A12 12 0 0 1 0 21 C0 16 12 0 12 0 Z" fill="#8fd3f4" stroke="#5fb0d8" strokeWidth="1.5" />
+        <ellipse cx="9" cy="20" rx="3" ry="4" fill="#ffffff" opacity="0.7" />
+      </svg>
+    </div>
   );
 };

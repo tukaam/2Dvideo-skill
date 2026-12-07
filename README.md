@@ -1,6 +1,6 @@
 # /createv — Topic → 2D Anime Short (English subtitles · language-aware voiceover)
 
-`/createv` is an agent skill that turns a single quoted topic or quote into a finished **vertical 9:16 anime-style short** for YouTube Shorts, Instagram Reels and TikTok — **English subtitles on screen, voiceover in the language you ask for (English by default)** — featuring the recurring cast **Aryan & Meera**.
+`/createv` is an agent skill that turns a single quoted topic, quote, story, explainer, myth, listicle, comparison or promo into a finished **vertical 9:16 anime-style short** for YouTube Shorts, Instagram Reels and TikTok — **English subtitles on screen, voiceover in the language you ask for (English by default)** — featuring the recurring locked cast **Aryan & Meera**, animated in every scene and placed in a palette/background that matches the script's mood.
 
 It orchestrates four open-source skill families end-to-end:
 
@@ -18,8 +18,11 @@ In an agent that has this skill installed:
 ```
 /createv "Hard work is overrated when you ignore tools that already exist..."
 /createv "100 people driving solo cars in traffic vs. taking the metro"
-/createv "Buying gym equipment that collects dust vs. a shared community gym"
+/createv "The myth of 10,000 hours"
+/createv "Discipline is choosing what you want most over what you want now"
 ```
+
+Any input maps to a genre automatically (`explainer`, `comparison`, `listicle`, `story`, `myth`, `promo`, `motivation`, `quote`) or with `--genre`. Each of the 10 beats carries its own palette, backdrop, camera move, gesture and expression, so every video looks different while Aryan and Meera stay recognizably the same.
 
 You get:
 
@@ -49,7 +52,7 @@ node createv/scripts/createv.mjs "your topic in Hindi" --out ./out/demo --render
 node createv/scripts/createv.mjs "your topic" --out ./out/demo --render --frames 0-90
 ```
 
-Flags: `--out <dir>`, `--render`, `--still`, `--frame <n>`, `--frames <a-b>`, `--lang en|hi`, `--tts auto|kitten|sapi`, `--dual-audio`, `--fps 30`, `--width 1080`, `--height 1920`, `--slug <name>`.
+Flags: `--out <dir>`, `--render`, `--still`, `--frame <n>`, `--frames <a-b>`, `--genre <name>`, `--theme <warm|cool|neon|calm|editorial>`, `--palette <key>`, `--backdrop <key>`, `--lang en|hi`, `--tts auto|kitten|sapi`, `--dual-audio`, `--fps 30`, `--width 1080`, `--height 1920`, `--slug <name>`.
 
 ## Install
 
@@ -107,10 +110,21 @@ createv-skill/
     │   ├── synth_sapi.ps1      # Windows SAPI fallback
     │   └── mix_audio.py        # music bed + SFX + line placement
     └── template/                # complete Remotion project (1080×1920, 30fps)
+        ├── assets/
+        │   ├── HeroCharacter.tsx  # locked Aryan host — imported by every composition
+        │   └── Meera.tsx          # locked Meera
         ├── package.json
         ├── tsconfig.json
         ├── remotion.config.ts
-        └── src/…
+        └── src/
+            ├── theme.ts          # 10 palettes + 8 backdrops + motion types
+            ├── components/
+            │   ├── ChaiActor.tsx  # Aryan SVG: gestures, blink, lip sync, walk-in
+            │   ├── Meera.tsx      # Meera SVG: gestures, blink, lip sync, sweat/sparkles
+            │   ├── Backdrop.tsx   # animated scenery for every backdrop kind
+            │   ├── Vfx.tsx        # speed lines, aura, sunbeams, sparkles, chibi burst
+            │   └── KineticCaption.tsx
+            └── …
 ```
 
 ## Requirements

@@ -25,6 +25,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import crypto from "node:crypto";
 import { execSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
@@ -124,93 +125,386 @@ function run(cmd, cwd) {
   execSync(cmd, { cwd, stdio: "inherit", shell: true });
 }
 
-// ---------------------------------------------------------------- content model
-function buildScenes(topic) {
-  const { waste, alt, clean } = splitTopic(topic);
-  const hookEn = shorten(clean, 62);
-  const hookHi = /vs/i.test(clean)
-    ? "मेहनत vs स्मार्ट तरीका — सच क्या है?"
-    : "मेहनत ओवररेटेड है अगर आप मौजूद टूल्स भूल जाएं…";
+// Kitten TTS 2 Pico speaks English at roughly 15 characters per second. Keep
+// every line inside its scene's voice window so nothing has to be time-stretched
+// (rushed audio) or clipped (cut words) at mix time.
+const CHARS_PER_SECOND = 15;
 
-  // 10 micro-scenes: 3,4,4,4,4,4,4,4,4,5 = 40s
-  const defs = [
-    ["Scene01", "THE HOOK", 0, 3, "MEERA", "pastel-yellow",
-      hookEn,
-      hookHi,
-      "speed-line whoosh, paper rustle, coffee splash",
-      "Rapid whip-pan, sudden freeze-frame on STOP banner",
-      `Young Indian anime girl (Meera) mid-panic at a cluttered desk, papers flying, coffee tipping; 90s retro anime, Makoto Shinkai lighting, pastel/neon contrast, clean lineart, 9:16 vertical`,
-      "no 3D CGI, no distorted hands, no extra limbs, no blurry lineart"],
-    ["Scene02", "THE HARD WAY", 3, 4, "MEERA", "pastel-yellow",
-      `Grinding manually: ${shorten(waste, 46)} — every single day.`,
-      "हर दिन वही मैनुअल मेहनत, वही थकान।",
-      "typing clack, pen scribble, sigh, notification ping",
-      "Close-up on hands typing, zoom out to stressed face",
-      `Meera doing slow manual work at a messy desk, stress sweat-drops; 90s retro anime, Shinkai lighting, pastel/neon contrast, clean lineart, 9:16 vertical`,
-      "no 3D CGI, no distorted hands, no extra limbs, no blurry lineart"],
-    ["Scene03", "HARD WAY x100", 7, 4, "MEERA", "pastel-yellow",
-      "100 people repeat the same wasteful mistake.",
-      "100 लोग वही बेकार गलती दोहराते हैं।",
-      "crowd murmur, repetitive typing, distant chimes",
-      "Zoom out to reveal 100+ identical stressed workers",
-      `100+ diverse people in identical stressed poses repeating manual work, office grid; 90s retro anime, Shinkai lighting, pastel/neon contrast, clean lineart, 9:16 vertical`,
-      "no 3D CGI, no distorted limbs, no extra people, no inconsistent designs"],
-    ["Scene04", "4TH-WALL PAUSE", 11, 4, "ARYAN", "mint-cyan",
-      "Enough. Chai first, then the plan.",
-      "बस। पहले चाय, फिर प्लान।",
-      "chai cup clink, finger snap, soft sigh",
-      "Aryan steps in, snaps fingers, sips chai, deadpan smirk",
-      `Aryan (boy) with round silver glasses and sage-green jacket stepping in with a chai cup, calm smirk, finger snap; 90s retro anime, Shinkai lighting, clean lineart, 9:16 vertical`,
-      "no 3D CGI, no distorted glasses, no extra limbs, no blurry lineart"],
-    ["Scene05", "SMART SHIFT", 15, 4, "ARYAN", "mint-cyan",
-      `Use ${shorten(alt, 40)}. Work smart, not hard.`,
-      "जो पहले से है वही इस्तेमाल करो। स्मार्ट बनो।",
-      "digital whoosh, tablet click, soft chime",
-      "Aryan gestures to a clean template interface, zoom-in",
-      `Aryan pointing at a clean template/automation interface on a tablet, confident smirk; 90s retro anime, Shinkai lighting, pastel/neon contrast, clean lineart, 9:16 vertical`,
-      "no 3D CGI, no distorted tablet, no blurry text, no extra limbs"],
-    ["Scene06", "INDIVIDUAL WIN", 19, 4, "MEERA", "pastel-yellow",
-      "Save hours, money, and your sanity.",
-      "घंटे, पैसे और शांति — सब बचाओ।",
-      "clock ticking fast, chime, sigh of relief",
-      "Close-up on phone showing '5 hrs saved', Meera smiling",
-      `Meera relieved, checking a phone showing '5 hrs saved' sparkle, organized desk; 90s retro anime, Shinkai lighting, pastel/neon contrast, clean lineart, 9:16 vertical`,
-      "no 3D CGI, no distorted phone, no blurry text, no extra limbs"],
-    ["Scene07", "CUSTOMER WIN", 23, 4, "ARYAN", "mint-cyan",
-      "Customers get faster, cleaner results.",
-      "ग्राहकों को तेज़, साफ़ नतीजे मिलते हैं।",
-      "pop sound, happy emoji chime",
-      "Split screen: polished smart result vs cluttered manual one",
-      `Split screen: clean smart output vs messy manual output, happy customer; 90s retro anime, Shinkai lighting, pastel vs dark contrast, clean lineart, 9:16 vertical`,
-      "no 3D CGI, no distorted faces, no blurry text, no inconsistent lighting"],
-    ["Scene08", "SYSTEM WIN", 27, 4, "ARYAN", "mint-cyan",
-      "Shared tools: less waste, more energy.",
-      "साझा टूल्स: कम बर्बादी, ज़्यादा ऊर्जा।",
-      "energy wave whoosh, planet chime",
-      "Wide shot of planet with glowing energy waves connecting devices",
-      `Stylized planet orbited by glowing energy waves linking devices; 90s retro anime, Shinkai lighting, pastel teal/neon contrast, clean lineart, 9:16 vertical`,
-      "no 3D CGI, no distorted planet, no blurry energy waves"],
-    ["Scene09", "COUNTDOWN SETUP", 31, 4, "ARYAN", "mint-cyan",
-      "Seconds left… the tool is the hero!",
-      "कुछ सेकंड बचे… टूल ही हीरो है!",
-      "clock ticking, music swell, record scratch",
-      "Close-up on Aryan, chai cup high, glasses glint, countdown",
-      `Aryan raising chai cup, glasses glinting, big countdown numbers; 90s retro anime, Shinkai lighting, pastel/neon contrast, clean lineart, 9:16 vertical`,
-      "no 3D CGI, no distorted chai cup, no extra limbs, no blurry lineart"],
-    ["Scene10", "LOOP & CHIBI", 35, 5, "ARYAN", "mint-cyan",
-      "Next time, don't grind — use what exists.",
-      "अगली बार मेहनत मत करो — जो है वही इस्तेमाल करो।",
-      "laugh track, record scratch, chai clink, loop whoosh",
-      "Chibi reaction, smooth loop back to Scene 01 hook",
-      `Chibi Aryan laughing with chai cup, glasses pop, loop arrow to Scene 01; 90s retro anime, Shinkai lighting, pastel/neon contrast, clean lineart, 9:16 vertical`,
-      "no 3D CGI, no distorted chibi, no extra limbs, no blurry lineart"],
-  ];
-
-  return defs.map((d) => {
-    const [id, name, startSeconds, durationSeconds, speaker, captionColor, voEn, voHi, sfx, camera, prompt, negativePrompt] = d;
-    return { id, name, startSeconds, durationSeconds, voEn, voHi, speaker, captionColor, sfx, camera, prompt, negativePrompt };
-  });
+function lineBudget(durationSeconds, marginSeconds = 0.4) {
+  return Math.max(12, Math.floor((durationSeconds - marginSeconds) * CHARS_PER_SECOND));
 }
+
+function fitLine(text, durationSeconds, marginSeconds = 0.4) {
+  const budget = lineBudget(durationSeconds, marginSeconds);
+  const clean = String(text).replace(/\s+/g, " ").trim();
+  if (clean.length <= budget) return clean;
+  const cut = clean.slice(0, budget + 1);
+  const atWord = cut.includes(" ") ? cut.slice(0, cut.lastIndexOf(" ")) : cut;
+  return atWord.replace(/[,;:\-–—]+$/, "").replace(/\.$/, "") + ".";
+}
+
+/**
+ * Join whole sentences and drop any that do not fit. This never leaves a
+ * half-sentence like "…same office. Every." on screen.
+ */
+function composeLine(parts, durationSeconds, marginSeconds = 0.4) {
+  const budget = lineBudget(durationSeconds, marginSeconds);
+  const sentences = parts
+    .map((p) => String(p).replace(/\s+/g, " ").trim())
+    .filter(Boolean)
+    .map((p) => (/[.!?…]$/.test(p) ? p : `${p}.`))
+    .join(" ")
+    .split(/(?<=[.!?])\s+/)
+    .filter(Boolean);
+  const kept = [];
+  let len = 0;
+  for (const s of sentences) {
+    const next = kept.length ? len + 1 + s.length : s.length;
+    if (next > budget) break;
+    kept.push(s);
+    len = next;
+  }
+  if (kept.length) return kept.join(" ");
+  return fitLine(sentences[0] || "", durationSeconds);
+}
+
+function headWords(s, n) {
+  return String(s).replace(/\s+/g, " ").trim().split(" ").slice(0, n).join(" ");
+}
+
+function tailWords(s, n) {
+  const words = String(s).replace(/\s+/g, " ").trim().split(" ");
+  return words.slice(Math.max(0, words.length - n)).join(" ");
+}
+
+/** Punchy hook: keep the contrast ("X vs. Y") instead of truncating mid-sentence. */
+function buildHook(clean, durationSeconds) {
+  const budget = lineBudget(durationSeconds) - 2;
+  const sides = clean.split(/\s+vs\.?\s+/i);
+  if (sides.length === 2) {
+    const a = headWords(sides[0], 4);
+    const b = tailWords(sides[1], 4);
+    let hook = `${a} vs. ${b}`;
+    if (hook.length > budget) hook = `${headWords(sides[0], 3)} vs. ${tailWords(sides[1], 3)}`;
+    return hook;
+  }
+  const words = clean.split(" ");
+  let out = "";
+  for (const w of words) {
+    const next = out ? `${out} ${w}` : w;
+    if (next.length > budget) break;
+    out = next;
+  }
+  if (!out) out = clean.slice(0, budget);
+  return out.replace(/[,;:\-–—]+$/, "");
+}
+
+// ---------------------------------------------------------------- genres
+/**
+ * Any 2D video, not one fixed script. A genre picks the beat structure and the
+ * copy; every beat also carries its own palette, backdrop, camera move and
+ * character motion, so the visuals change scene to scene.
+ */
+const LOOKS = {
+  hook:  { palette: "candy",   backdrop: "room",    focus: "both",   cameraMove: "handheld",  aExpr: "smirk", mExpr: "panic",   gA: "idle",  gM: "wave" },
+  hard:  { palette: "cafe",    backdrop: "room",    focus: "meera",  cameraMove: "push",      mExpr: "focused", gM: "think" },
+  cost:  { palette: "monsoon", backdrop: "city",    focus: "meera",  cameraMove: "pull",      mExpr: "surprised", gM: "shrug" },
+  pause: { palette: "cafe",    backdrop: "rooftop", focus: "aryan",  cameraMove: "static",    aExpr: "smirk", gA: "sip" },
+  shift: { palette: "midnight",backdrop: "grid",    focus: "aryan",  cameraMove: "push",      aExpr: "glint", gA: "point" },
+  win:   { palette: "pastel",  backdrop: "studio",  focus: "meera",  cameraMove: "push",      mExpr: "happy", gM: "hold" },
+  proof: { palette: "sunset",  backdrop: "studio",  focus: "both",   cameraMove: "pan-right", aExpr: "calm", gA: "point", mExpr: "happy" },
+  scale: { palette: "forest",  backdrop: "space",   focus: "aryan",  cameraMove: "pull",      aExpr: "calm", gA: "hold" },
+  count: { palette: "cyber",   backdrop: "grid",    focus: "aryan",  cameraMove: "handheld",  aExpr: "glint", gA: "point" },
+  loop:  { palette: "candy",   backdrop: "room",    focus: "both",   cameraMove: "pull",      aExpr: "chibi", gA: "wave", mExpr: "happy", gM: "wave" },
+  truth: { palette: "pastel",  backdrop: "paper",   focus: "meera",  cameraMove: "push",      mExpr: "surprised", gM: "point" },
+  demo:  { palette: "cyber",   backdrop: "studio",  focus: "aryan",  cameraMove: "pan-left",  aExpr: "smirk", gA: "hold" },
+  ask:   { palette: "sand",    backdrop: "rooftop", focus: "both",   cameraMove: "push",      aExpr: "calm", gA: "shrug", mExpr: "focused", gM: "think" },
+};
+
+const GENRES = {
+  comparison: {
+    roles: ["hook", "hard", "cost", "pause", "shift", "win", "proof", "scale", "count", "loop"],
+    names: ["THE HOOK", "THE HARD WAY", "HARD WAY x100", "THE PAUSE", "THE SMART SHIFT", "THE WIN", "THE PROOF", "THE SCALE", "THE COUNTDOWN", "THE LOOP"],
+    lines: [
+      "{hook}",
+      "{wrong}. Every single day.",
+      "A hundred people repeat the same mistake.",
+      "Stop. Chai first, then the fix.",
+      "Just {right}. That's it.",
+      "Same result, half the time.",
+      "Less effort, cleaner output.",
+      "Shared systems win. Less waste, more energy.",
+      "Seconds left, and it's already done.",
+      "Next time, skip the grind.",
+    ],
+  },
+  explainer: {
+    roles: ["hook", "hard", "cost", "pause", "shift", "demo", "proof", "scale", "count", "loop"],
+    names: ["THE HOOK", "THE PROBLEM", "WHY IT HAPPENS", "THE PAUSE", "STEP ONE", "STEP TWO", "THE PROOF", "THE SCALE", "THE SHORTCUT", "THE LOOP"],
+    lines: [
+      "{hook}",
+      "Most people get {topic} backwards.",
+      "It's not effort. It's the order you do it in.",
+      "Stop. Chai first, then the fix.",
+      "Start with the smallest possible version.",
+      "Then delete one step every single week.",
+      "Less effort, cleaner output.",
+      "Small systems beat big intentions.",
+      "Seconds left, and it's already done.",
+      "Next time, start with the system.",
+    ],
+  },
+  listicle: {
+    roles: ["hook", "cost", "hard", "pause", "shift", "win", "demo", "proof", "count", "loop"],
+    names: ["THE HOOK", "THE COST", "MISTAKE ONE", "THE PAUSE", "THE FIX", "THE WIN", "THE PROOF", "THE SCALE", "THE COUNTDOWN", "THE LOOP"],
+    lines: [
+      "{hook}",
+      "Everybody treats these like a checklist.",
+      "Most people quit at the boring part.",
+      "Stop. Chai first, then the fix.",
+      "Pick the one that removes the most work.",
+      "Then make it repeatable, not heroic.",
+      "Less effort, cleaner output.",
+      "Shared systems win. Less waste, more energy.",
+      "Seconds left, and it's already done.",
+      "Next time, start with the system.",
+    ],
+  },
+  story: {
+    roles: ["hook", "hard", "cost", "pause", "shift", "win", "proof", "scale", "count", "loop"],
+    names: ["THE HOOK", "WHERE IT STARTED", "WHAT BROKE", "THE TURN", "WHAT CHANGED", "THE RESULT", "THE PROOF", "THE LESSON", "THE MOMENT", "THE LOOP"],
+    lines: [
+      "{hook}",
+      "This is where it started going wrong.",
+      "Same mistake, again and again, for months.",
+      "Then one boring afternoon, everything shifted.",
+      "I deleted half the steps. Nothing else.",
+      "Same result, half the time.",
+      "Less effort, cleaner output.",
+      "Small systems beat big intentions.",
+      "Seconds left, and it's already done.",
+      "Next time, start with the system.",
+    ],
+  },
+  myth: {
+    roles: ["hook", "truth", "hard", "cost", "pause", "shift", "proof", "win", "count", "loop"],
+    names: ["THE MYTH", "THE TRUTH", "WHY IT STICKS", "THE COST", "THE PAUSE", "THE FIX", "THE PROOF", "THE WIN", "THE COUNTDOWN", "THE LOOP"],
+    lines: [
+      "{hook}",
+      "Here's what actually happens.",
+      "It survives because it sounds like effort.",
+      "A hundred people repeat the same mistake.",
+      "Stop. Chai first, then the fix.",
+      "Do the boring version first. Every time.",
+      "Less effort, cleaner output.",
+      "Same result, half the time.",
+      "Seconds left, and it's already done.",
+      "Next time, start with the system.",
+    ],
+  },
+  promo: {
+    roles: ["hook", "hard", "shift", "demo", "win", "proof", "cost", "scale", "count", "loop"],
+    names: ["THE HOOK", "THE OLD WAY", "THE SHIFT", "THE DEMO", "THE WIN", "THE PROOF", "THE COST OF WAITING", "THE SCALE", "THE COUNTDOWN", "THE LOOP"],
+    lines: [
+      "{hook}",
+      "The old way costs you hours every week.",
+      "One switch fixes most of it.",
+      "Watch what one clean pass looks like.",
+      "Same result, half the time.",
+      "Less effort, cleaner output.",
+      "Every week you wait, the gap grows.",
+      "Shared systems win. Less waste, more energy.",
+      "Seconds left, and it's already done.",
+      "Next time, start with the system.",
+    ],
+  },
+  motivation: {
+    roles: ["hook", "hard", "cost", "pause", "shift", "scale", "proof", "win", "count", "loop"],
+    names: ["THE HOOK", "THE GRIND", "THE TRAP", "THE PAUSE", "THE SHIFT", "THE SCALE", "THE PROOF", "THE WIN", "THE COUNTDOWN", "THE LOOP"],
+    lines: [
+      "{hook}",
+      "You are not lazy. You are doing it the slow way.",
+      "Hard work on the wrong thing still costs you.",
+      "Stop. Chai first, then the fix.",
+      "Change the system, not your willpower.",
+      "Small systems beat big intentions.",
+      "Less effort, cleaner output.",
+      "Same result, half the time.",
+      "Seconds left, and it's already done.",
+      "Next time, start with the system.",
+    ],
+  },
+  quote: {
+    roles: ["hook", "truth", "cost", "pause", "shift", "proof", "win", "scale", "count", "loop"],
+    names: ["THE LINE", "THE MEANING", "WHY IT BITES", "THE PAUSE", "THE SHIFT", "THE PROOF", "THE WIN", "THE SCALE", "THE COUNTDOWN", "THE LOOP"],
+    lines: [
+      "{hook}",
+      "Read it again, slower.",
+      "It bites because it's true.",
+      "Stop. Chai first, then the fix.",
+      "Do the boring version first. Every time.",
+      "Less effort, cleaner output.",
+      "Same result, half the time.",
+      "Small systems beat big intentions.",
+      "Seconds left, and it's already done.",
+      "Next time, start with the system.",
+    ],
+  },
+};
+
+const GENRE_ALIASES = {
+  explainer: "explainer", explain: "explainer", howto: "explainer", "how-to": "explainer",
+  comparison: "comparison", compare: "comparison", vs: "comparison",
+  listicle: "listicle", list: "listicle", tips: "listicle",
+  story: "story", storytelling: "story",
+  myth: "myth", "myth-busting": "myth", truth: "myth",
+  promo: "promo", product: "promo", ad: "promo", launch: "promo",
+  motivation: "motivation", motivational: "motivation", mindset: "motivation",
+  quote: "quote", quotes: "quote",
+};
+
+function detectGenre(topic, flagGenre) {
+  if (flagGenre) {
+    const hit = GENRE_ALIASES[String(flagGenre).toLowerCase()];
+    if (hit) return hit;
+    console.log(`  ! Unknown --genre "${flagGenre}" — auto-detecting instead.`);
+  }
+  const t = topic.toLowerCase();
+  if (/\bvs\.?\b|versus|instead of|better than|rather than/.test(t)) return "comparison";
+  if (/\bmyth|misconception|actually true|truth about|biggest lie|lies\b/.test(t)) return "myth";
+  if (/\b\d+\s*(ways|tips|steps|reasons|habits|rules|things|mistakes)\b|\b(ways|tips|steps|reasons|habits)\b/.test(t)) return "listicle";
+  if (/\b(launch|launching|introducing|new app|product|feature drop|sale|offer|discount|buy now)\b/.test(t)) return "promo";
+  if (/\b(i |my |we |our |story|journey|when i|last year|this year)\b/.test(t)) return "story";
+  if (/\b(discipline|mindset|motivation|never give up|grind|success|consistency)\b/.test(t)) return "motivation";
+  if (topic.length < 110 && /^["'“”]|["'“”]$/.test(topic.trim())) return "quote";
+  return "explainer";
+}
+
+// Same palette families as theme.ts, kept in sync for the generator.
+const PALETTE_SETS = {
+  warm: ["sunset", "candy", "sand", "cafe"],
+  cool: ["pastel", "midnight", "monsoon", "forest"],
+  neon: ["cyber", "midnight", "candy", "sunset"],
+  calm: ["pastel", "sand", "forest", "cafe"],
+  editorial: ["mono", "midnight", "sand", "pastel"],
+};
+
+/** Beat-level shot description for the scene sheet. */
+const SHOT = {
+  hook: { sfx: "speed-line whoosh, camera shutter", camera: "Handheld push-in, freeze on the hook line", prompt: "Meera mid-panic in a cluttered room while Aryan lifts one eyebrow, 90s retro anime, Shinkai lighting, clean lineart, 9:16 vertical" },
+  hard: { sfx: "typing clack, sigh, notification ping", camera: "Slow push-in on hands then face", prompt: "Meera grinding through slow manual work at a messy desk, sweat drops, 90s retro anime, Shinkai lighting, clean lineart, 9:16 vertical" },
+  cost: { sfx: "crowd murmur, distant chimes", camera: "Pull-back to reveal the crowd", prompt: "100+ people in identical stressed poses repeating the same action, city backdrop, 90s retro anime, clean lineart, 9:16 vertical" },
+  pause: { sfx: "chai cup clink, finger snap", camera: "Static frame, comic pause", prompt: "Aryan stepping in with a chai cup, deadpan smirk, rooftop light, 90s retro anime, clean lineart, 9:16 vertical" },
+  shift: { sfx: "digital whoosh, tablet click, soft chime", camera: "Push-in on the new method", prompt: "Aryan pointing at a clean template interface, glowing accents, synced to the beat, 90s retro anime, clean lineart, 9:16 vertical" },
+  win: { sfx: "clock ticking fast, chime", camera: "Push-in on the win", prompt: "Meera relieved, checking a result with sparkle, organized desk, 90s retro anime, clean lineart, 9:16 vertical" },
+  proof: { sfx: "pop sound, happy chime", camera: "Pan across a before/after split", prompt: "Split screen: clean smart output vs messy manual output, 90s retro anime, clean lineart, 9:16 vertical" },
+  scale: { sfx: "energy wave whoosh, planet chime", camera: "Slow pull-back to scale", prompt: "Stylized planet orbited by glowing energy waves linking devices, 90s retro anime, clean lineart, 9:16 vertical" },
+  count: { sfx: "clock ticking, music swell", camera: "Handheld countdown", prompt: "Aryan raising a chai cup, glasses glinting, big countdown numbers, neon grid, 90s retro anime, clean lineart, 9:16 vertical" },
+  loop: { sfx: "laugh track, chai clink, loop whoosh", camera: "Pull-back that lands on frame 0", prompt: "Chibi Aryan laughing with a chai cup, Meera waving, loop arrow back to the hook, 90s retro anime, clean lineart, 9:16 vertical" },
+  truth: { sfx: "paper flip, pencil tap", camera: "Push-in on the correction", prompt: "Meera holding a notebook with a crossed-out myth turning into the truth, paper texture, 90s retro anime, clean lineart, 9:16 vertical" },
+  demo: { sfx: "ui click, whoosh", camera: "Pan across the demo", prompt: "Aryan demonstrating one clean step on a glowing panel, cyber palette, 90s retro anime, clean lineart, 9:16 vertical" },
+  ask: { sfx: "soft chime, page turn", camera: "Slow push-in on both characters", prompt: "Aryan and Meera looking at the viewer, inviting gesture, rooftop dusk, 90s retro anime, clean lineart, 9:16 vertical" },
+};
+
+const NEGATIVE = "no 3D CGI, no distorted hands, no extra limbs, no blurry lineart, no realistic photo";
+
+/** Fill {placeholders} in a beat line from the topic context. */
+function fillLine(line, ctx) {
+  return line
+    .replace(/\{hook\}/g, ctx.hook)
+    .replace(/\{topic\}/g, ctx.topicShort)
+    .replace(/\{wrong\}/g, ctx.wrong)
+    .replace(/\{right\}/g, ctx.right)
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function buildScenes(topic, opts = {}) {
+  const { clean } = splitTopic(topic);
+  const genreKey = opts.genre || detectGenre(clean, opts.genreFlag);
+  const genre = GENRES[genreKey] || GENRES.explainer;
+
+  const ctx = {
+    hook: buildHook(clean, 4),
+    topicShort: tailWords(clean, 6).replace(/[.?!]+$/, ""),
+    wrong: composeLine([splitTopic(topic).waste], 4, 1.0).replace(/\.$/, ""),
+    right: tailWords(splitTopic(topic).alt, 5).replace(/[.,;:!?]+$/, ""),
+  };
+
+  const themeSet = opts.theme && PALETTE_SETS[opts.theme] ? PALETTE_SETS[opts.theme] : null;
+
+  const scenes = genre.roles.map((role, i) => {
+    const look = LOOKS[role] || LOOKS.shift;
+    const shot = SHOT[role] || SHOT.shift;
+    const durationSeconds = 4;
+    const startSeconds = i * durationSeconds;
+    const raw = fillLine(genre.lines[i] || "", ctx);
+    const paletteKey = opts.palette || (themeSet ? themeSet[i % themeSet.length] : look.palette);
+
+    return {
+      id: `Scene${String(i + 1).padStart(2, "0")}`,
+      name: genre.names[i] || role.toUpperCase(),
+      startSeconds,
+      durationSeconds,
+      voEn: composeLine([raw], durationSeconds),
+      voHi: fitLine(ROLES_HI[role] || "स्मार्ट तरीका अपनाओ।", durationSeconds, 0.2),
+      speaker: look.focus === "meera" ? "MEERA" : look.focus === "aryan" ? "ARYAN" : i % 2 === 0 ? "MEERA" : "ARYAN",
+      captionColor: look.focus === "meera" ? "pastel-yellow" : "mint-cyan",
+      sfx: shot.sfx,
+      camera: shot.camera,
+      prompt: shot.prompt,
+      negativePrompt: NEGATIVE,
+
+      // visual direction
+      palette: paletteKey,
+      backdrop: opts.backdrop || look.backdrop,
+      cameraMove: look.cameraMove,
+      focus: look.focus,
+      gestureA: look.gA,
+      gestureM: look.gM,
+      aryanExpression: look.aExpr,
+      meeraExpression: look.mExpr,
+      role,
+      label: genreKey === "myth" && i === 0 ? "MYTH"
+        : genreKey === "myth" && i === 1 ? "TRUTH"
+        : genreKey === "comparison" && i === 1 ? "THE OLD WAY"
+        : genreKey === "comparison" && i === 4 ? "THE FIX"
+        : genreKey === "listicle" && i === 2 ? "MISTAKE"
+        : undefined,
+      genre: genreKey,
+    };
+  });
+
+  /* Keep the duo on screen. A video that leaves one character alone for 8 of
+     10 beats stops feeling like a two-hander, so promote evenly spaced solo
+     beats to two-shots until at least half the scenes (min 5) show both. */
+  const target = Math.max(5, Math.round(scenes.length * 0.5));
+  const solos = scenes.map((s, i) => (s.focus === "both" ? -1 : i)).filter((i) => i >= 0);
+  const twoShots = scenes.filter((s) => s.focus === "both").length;
+  const need = Math.max(0, Math.min(solos.length, target - twoShots));
+  for (let k = 0; k < need; k += 1) {
+    const pick = solos[Math.min(solos.length - 1, Math.floor(((k + 0.5) * solos.length) / need))];
+    scenes[pick].focus = "both";
+  }
+
+  return scenes;
+}
+
+const ROLES_HI = {
+  hook: "ये सच कोई नहीं बताता।",
+  hard: "हर दिन वही पुराना तरीका।",
+  cost: "सौ लोग वही गलती दोहराते हैं।",
+  pause: "रुको। पहले चाय, फिर हल।",
+  shift: "बस यही करो। इतना ही।",
+  win: "वही नतीजा, आधा समय।",
+  proof: "कम मेहनत, बेहतर नतीजा।",
+  scale: "सिस्टम चलता है, इच्छाशक्ति नहीं।",
+  count: "कुछ सेकंड बचे, और काम हो गया!",
+  loop: "अगली बार सिस्टम से शुरू करो।",
+  truth: "सच ये है, और ये काम करता है।",
+  demo: "एक स्टेप, और साफ नतीजा।",
+  ask: "आप क्या करोगे?",
+};
 
 // ---------------------------------------------------------------- generated scenesConfig.ts
 function buildScenesConfigTs(scenes, meta) {
@@ -238,6 +532,17 @@ export interface SceneEntry {
   camera: string;
   prompt: string;
   negativePrompt: string;
+  palette?: string;
+  backdrop?: string;
+  cameraMove?: "push" | "pull" | "pan-left" | "pan-right" | "handheld" | "static";
+  focus?: "meera" | "aryan" | "both" | "none";
+  gestureA?: "idle" | "point" | "sip" | "wave" | "shrug" | "hold" | "think";
+  gestureM?: "idle" | "point" | "sip" | "wave" | "shrug" | "hold" | "think";
+  aryanExpression?: "calm" | "smirk" | "glint" | "sip" | "chibi";
+  meeraExpression?: "panic" | "focused" | "surprised" | "happy" | "calm";
+  label?: string;
+  genre?: string;
+  role?: string;
 }
 
 export const SCENES: SceneEntry[] = ${scenesJson};
@@ -268,18 +573,19 @@ export function isLoopZone(frame: number): boolean {
 // ---------------------------------------------------------------- markdown writers
 function buildScriptMd(topic, scenes) {
   const { waste, alt } = splitTopic(topic);
-  const g = (id) => scenes.find((s) => s.id === id);
-  const row = (label, en, hi) => `**${label}**\n- EN: ${en}\n- HI: ${hi}\n`;
+  const genre = scenes[0]?.genre ?? "explainer";
+  const hookLine = scenes[0]?.voEn ?? "";
   return `# /createv — Master Script
 
 **Input topic:** ${topic}
-**Wasteful habit:** ${waste}
-**Smart alternative:** ${alt}
+**Story shape (genre):** ${genre}
+**Beat 1 (hook):** ${hookLine}
+**Contrast:** ${waste} → ${alt}
 
 ## Section 1 — Viral hooks & titles
-1. (EN) Stop grinding the hard way when the tool already exists.
-2. (EN) ${shorten(waste, 60)}? Here's the cheat code.
-3. (HI) मेहनत ओवररेटेड है — यहाँ स्मार्ट तरीका है।
+1. (EN) ${hookLine}
+2. (EN) ${shorten(waste, 60)} — here's what actually works.
+3. (HI) ${scenes[0]?.voHi ?? "यहाँ सच है।"}
 4. (HI) क्यों ${shorten(alt, 40)} नहीं इस्तेमाल करते?
 
 ## Section 2 — English voiceover (timestamps)
@@ -289,8 +595,8 @@ ${scenes.map((s) => `- [${s.id}] ${s.startSeconds}s–${s.startSeconds + s.durat
 ${scenes.map((s) => `- [${s.id}] — **${s.speaker}**: ${s.voHi}`).join("\n")}
 
 ## Section 5 — Hashtags
-- EN: #shorts #productivity #lifehacks #smartwork #tools #anime
-- HI: #शॉर्ट्स #प्रोडक्टिविटी #स्मार्टवर्क #हिंदी #टिप्स
+- EN: #shorts #${genre} #2danime #storytelling #tips #anime
+- HI: #शॉर्ट्स #${genre} #हिंदी #टिप्स #एनिमेशन
 `;
 }
 
@@ -303,7 +609,8 @@ function buildSceneSheetMd(scenes) {
     const endS = String(endT % 60).padStart(2, "0");
     return `### ${s.id}: ${s.name} (${startM}:${startS}–${endM}:${endS} | ${s.durationSeconds}.0s)
 - **Voiceover / Audio Sync:** [${s.speaker}] ${s.voEn} / ${s.voHi} — *${s.sfx}*
-- **Camera & Motion:** ${s.camera}
+- **Camera & Motion:** ${s.camera} · ${s.cameraMove ?? "push"} · ${s.focus ?? "both"} in frame
+- **Look:** palette \`${s.palette ?? "sunset"}\` · backdrop \`${s.backdrop ?? "studio"}\` · gesture ${s.gestureM ?? "idle"}/${s.gestureA ?? "idle"}${s.label ? ` · label "${s.label}"` : ""}
 - **Master 2D Prompt:** ${s.prompt}
 - **Negative Prompt:** ${s.negativePrompt}
 `;
@@ -339,20 +646,25 @@ function buildTimeline(scenes) {
  *                because stock Windows voices cannot read Devanagari.
  */
 function ttsFor(scene, ctx) {
-  const map = {
-    Scene01: { en: ctx.hookEn, hiRoman: "Mehnat overrated hai agar aap maujood tools bhool jaayein." },
-    Scene02: { en: "Grinding manually, every single day.", hiRoman: "Har din wahi manual mehnat, wahi thakaan." },
-    Scene03: { en: "One hundred people repeat the same wasteful mistake.", hiRoman: "Sau log wahi bekaar galti dohraate hain." },
-    Scene04: { en: "Enough. Chai first, then the plan.", hiRoman: "Bas. Pehle chai, phir plan." },
-    Scene05: { en: "Use the tools that already exist. Work smart, not hard.", hiRoman: "Jo pehle se hai wahi istemaal karo. Smart bano." },
-    Scene06: { en: "Save hours, money, and your sanity.", hiRoman: "Ghante, paise aur shaanti, sab bachao." },
-    Scene07: { en: "Customers get faster, cleaner results.", hiRoman: "Graahkon ko tez, saaf nateeje milte hain." },
-    Scene08: { en: "Shared tools. Less waste, more energy.", hiRoman: "Saajha tools. Kam barbaadi, zyada oorja." },
-    Scene09: { en: "Seconds left. The tool is the hero!", hiRoman: "Kuch second bache. Tool hi hero hai!" },
-    Scene10: { en: "Next time, don't grind. Use what exists.", hiRoman: "Agli baar mehnat mat karo. Jo hai wahi istemaal karo." },
+  // English spoken text MUST be the same string that is burned in as a
+  // caption, otherwise the voiceover and the subtitles drift apart.
+  const roman = {
+    Scene01: "Mehnat overrated hai agar aap maujood tools bhool jaayein.",
+    Scene02: "Har din wahi manual mehnat, wahi thakaan.",
+    Scene03: "Sau log wahi bekaar galti dohraate hain.",
+    Scene04: "Bas. Pehle chai, phir plan.",
+    Scene05: "Jo pehle se hai wahi istemaal karo. Smart bano.",
+    Scene06: "Ghante, paise aur shaanti, sab bachao.",
+    Scene07: "Graahkon ko tez, saaf nateeje milte hain.",
+    Scene08: "Saajha tools. Kam barbaadi, zyada oorja.",
+    Scene09: "Kuch second bache. Tool hi hero hai!",
+    Scene10: "Agli baar mehnat mat karo. Jo hai wahi istemaal karo.",
   };
-  const t = map[scene.id] || { en: scene.voEn, hiRoman: "Smart kaam karo, mehnat nahi." };
-  return { en: t.en, hi: scene.voHi, hiRoman: t.hiRoman };
+  return {
+    en: scene.voEn,
+    hi: scene.voHi,
+    hiRoman: roman[scene.id] || "Smart kaam karo, mehnat nahi.",
+  };
 }
 
 function buildAudioManifest(scenes, ctx) {
@@ -362,6 +674,7 @@ function buildAudioManifest(scenes, ctx) {
       return {
         id: s.id,
         start: s.startSeconds,
+        durationSeconds: s.durationSeconds,
         speaker: s.speaker,
         enText: t.en,
         hiText: t.hi,
@@ -426,16 +739,57 @@ function pythonHasKitten() {
 
 const KITTEN_PY = argv.flags.tts === "sapi" ? null : pythonHasKitten();
 
+function manifestHash(manifestPath, lang) {
+  const raw = fs.readFileSync(manifestPath, "utf8");
+  const data = JSON.parse(raw);
+  const text = data.lines
+    .map((l) => `${l.id}:${lang === "hi" ? l.hiText : l.enText}`)
+    .join("\n");
+  return crypto.createHash("sha1").update(`${lang}\n${text}`).digest("hex");
+}
+
+function countLines(linesDir, lang) {
+  if (!fs.existsSync(linesDir)) return 0;
+  return fs
+    .readdirSync(linesDir)
+    .filter((f) => f.startsWith(`${lang}_Scene`) && f.endsWith(".wav")).length;
+}
+
+/** Voice lines are only reusable if the script text has not changed. */
+function linesFresh(linesDir, manifestPath, lang, expected) {
+  const stamp = rs(linesDir, `.hash_${lang}`);
+  if (!fs.existsSync(stamp)) return false;
+  if (fs.readFileSync(stamp, "utf8").trim() !== manifestHash(manifestPath, lang)) return false;
+  return countLines(linesDir, lang) >= expected;
+}
+
+function clearLines(linesDir, lang) {
+  if (!fs.existsSync(linesDir)) return;
+  for (const f of fs.readdirSync(linesDir)) {
+    if (f.startsWith(`${lang}_Scene`) && f.endsWith(".wav")) fs.unlinkSync(rs(linesDir, f));
+  }
+  const stamp = rs(linesDir, `.hash_${lang}`);
+  if (fs.existsSync(stamp)) fs.unlinkSync(stamp);
+}
+
 function buildAudio(outDir, lang) {
   const audioDir = rs(outDir, "audio");
   const linesDir = rs(audioDir, "lines");
   ensureDir(linesDir);
   const manifest = rs(rs(outDir, "content"), "audio_manifest.json");
   const trackOut = rs(audioDir, `${lang}_track.wav`);
+  const expected = JSON.parse(fs.readFileSync(manifest, "utf8")).lines.length;
   const wantTts = argv.flags.tts === "kitten" ? "kitten" : argv.flags.tts === "sapi" ? "sapi" : KITTEN_PY ? "kitten" : "sapi";
 
-  // 1) voice lines
-  if (wantTts === "kitten" && KITTEN_PY) {
+  // 1) voice lines — re-synthesised whenever the script text changes
+  const reuse = linesFresh(linesDir, manifest, lang, expected);
+  if (reuse) {
+    console.log(`      voice: reusing ${expected} cached ${lang} lines (script unchanged)`);
+  } else {
+    clearLines(linesDir, lang);
+  }
+
+  if (!reuse && wantTts === "kitten" && KITTEN_PY) {
     console.log(`      voice: Kitten TTS 2 Pico (KittenML/kitten-tts-2-pico, ${lang})`);
     const kit = rs(__dirname, "kitten_tts.py");
     const ok = tryRun(
@@ -445,8 +799,7 @@ function buildAudio(outDir, lang) {
     if (!ok) console.log("      ! Kitten TTS failed — falling back to SAPI");
   }
 
-  const linePrefix = `${lang}_Scene`;
-  const haveLines = fs.existsSync(linesDir) && fs.readdirSync(linesDir).some((f) => f.startsWith(linePrefix) && f.endsWith(".wav"));
+  const haveLines = countLines(linesDir, lang) >= expected;
   if (!haveLines && process.platform === "win32") {
     console.log(`      voice: Windows SAPI fallback (${lang})`);
     const ps = rs(__dirname, "synth_sapi.ps1");
@@ -454,6 +807,9 @@ function buildAudio(outDir, lang) {
       `powershell -NoProfile -ExecutionPolicy Bypass -File "${ps}" -Manifest "${manifest}" -OutDir "${linesDir}" -Lang ${lang}`,
       outDir
     );
+  }
+  if (countLines(linesDir, lang) >= expected) {
+    fs.writeFileSync(rs(linesDir, `.hash_${lang}`), manifestHash(manifest, lang), "utf8");
   }
   if (wantTts === "kitten" && argv.flags["tts-strict"] === true && !haveLines) {
     console.log("      ! --tts-strict set but no Kitten lines were produced");
@@ -521,8 +877,17 @@ if (fs.existsSync(outDir) && fs.readdirSync(outDir).length > 0) {
 copyDir(TEMPLATE_DIR, outDir);
 
 // 2) build content
-const scenes = buildScenes(topic);
-const meta = { topic };
+const scenes = buildScenes(topic, {
+  genre: argv.flags.genre && detectGenre(topic, argv.flags.genre),
+  genreFlag: argv.flags.genre,
+  theme: argv.flags.theme,
+  palette: argv.flags.palette,
+  backdrop: argv.flags.backdrop,
+});
+const meta = { topic, genre: scenes[0]?.genre };
+
+console.log(`genre : ${meta.genre}`);
+console.log(`look  : ${[...new Set(scenes.map((s) => `${s.palette}/${s.backdrop}`))].join(", ")}`);
 
 // 3) write content files
 console.log(`[2/6] Writing content/`);

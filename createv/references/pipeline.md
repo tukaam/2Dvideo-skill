@@ -1,34 +1,56 @@
 # /createv — Full Pipeline Reference
 
-Input: a single quoted topic/quote. Output: a 35–40 s bilingual (EN + HI) 9:16 anime short.
+Input: a single quoted topic, quote, story or promo line. Output: a 35–40 s vertical (9:16) anime short with **English subtitles** and a voiceover in the requested language (English by default).
 
 ## Stage map
 
 | Stage | Skill family | Artifact | Gate |
 |---|---|---|---|
 | 0. Spec | absolute | `spec.md` (promise, duration, languages, success criteria) | spec written before build |
-| 1. Hooks + script | content-skills | `content/script-en.md`, `content/script-hi.md` | ≥2 EN + ≥2 HI hooks, both scripts complete |
-| 2. Treatment + timeline + scene sheet | video-director | `content/scene-sheet.md`, `content/timeline.json` | 10–12 beats, 35–40 s, loop matches |
+| 1. Hooks + script | content-skills | `content/script.md` | niche-appropriate hook + complete 10-beat script |
+| 2. Treatment + timeline + scene sheet | video-director | `content/scene-sheet.md`, `content/timeline.json` | 10 beats, 35–40 s, loop matches, each beat carries palette + backdrop + camera + gestures |
 | 3. Remotion build | remotion-dev | `src/` composition | bundles without error |
 | 4. Verify | absolute + video-director | still + QA report | QA checklist passes |
 | 5. Deliver | — | `video.mp4`, `REPORT.md` | honest report |
 
-## Beat structure (video-director register)
+## Genre structures (video-director register)
 
-1. **The Hook (0–3 s)** — mid-chaos visual gag + bold scroll-stopper.
-2. **The "Hard Way" Illusion (3–15 s)** — one person struggling, then zoom out to 100+ repeating the same waste.
-3. **The 4th-Wall Pause & Smart Shift (15–25 s)** — Aryan enters, snaps fingers, sips chai, redirects to the smart alternative.
-4. **The 3-Way Win (25–35 s)** — Individual win · Customer/Society win · System/Planet win.
-5. **Comedic Punchline & Loop (35–40 s)** — chibi reaction / deadpan one-liner that loops to the hook.
+The tee is picked from the prompt (`detectGenre`) or forced with `--genre`. Each genre fills ten 4 s beats from the same 13-role vocabulary (`hook`, `hard`, `cost`, `pause`, `shift`, `win`, `proof`, `scale`, `count`, `loop`, `truth`, `demo`, `ask`):
+
+| Genre | Beat order | Reads as |
+|---|---|---|
+| `explainer` | hook → hard → cost → pause → shift → win → proof → scale → count → loop | the original "hard way vs smart way" |
+| `comparison` | hook → hard → cost → pause → shift → win → proof → scale → count → loop | old way vs the fix |
+| `listicle` | hook → hard → truth → shift → proof → win → ask → demo → count → loop | N mistakes / N steps |
+| `story` | hook → hard → truth → cost → pause → shift → win → proof → ask → loop | a small narrative arc |
+| `myth` | hook → truth → hard → cost → shift → proof → win → scale → count → loop | myth → correction |
+| `promo` | hook → hard → shift → demo → win → proof → cost → scale → count → loop | product/problem/solution |
+| `motivation` | hook → truth → hard → pause → shift → win → proof → ask → count → loop | quote-driven push |
+| `quote` | hook → truth → pause → hard → shift → win → proof → scale → ask → loop | one line, unpacked |
+
+Because beats are roles rather than fixed scene numbers, decor and VFX follow the beat: `cost` → crowd grid, `scale` → orbited planet, `count` → countdown numeral, `proof` → before/after split, `pause`/`loop` → rising steam.
+
+## The visual, colour and motion engine
+
+| Concern | Source of truth |
+|---|---|
+| Palettes (10) | `src/theme.ts` → `PALETTES`, selected per scene via `PALETTE_SETS` (`warm`/`cool`/`neon`/`calm`/`editorial`) |
+| Backdrops (8) | `src/components/Backdrop.tsx` — studio, room, city, transit, rooftop, space, grid, paper |
+| Camera | `push`, `pull`, `pan-left`, `pan-right`, `handheld`, `static` + parallax |
+| Motion | gestures (`idle`, `point`, `sip`, `wave`, `shrug`, `hold`, `think`), expressions, walk-in/out |
+| VFX | `src/components/Vfx.tsx` — speed lines, sunbeams, dark aura, sparkles, chibi burst, sweat-drop, grain, vignette |
+
+Every scene therefore has its own palette + backdrop + camera move + gesture pair, while the locked cast (`assets/HeroCharacter.tsx`, `assets/Meera.tsx`) keeps the same design. A generator post-pass guarantees at least half the beats (min 5) are two-shots so no video turns into a monologue.
 
 ## Scene prompt sheet requirements
 
-For each micro-scene: timestamp & duration; VO/audio sync + SFX; camera & motion; master 2D prompt; negative prompt. Locked character prompts are pasted verbatim (see `cast-bible.md`) with only action/expression, camera and background changed.
+For each micro-scene: timestamp & duration; VO/audio sync + SFX; camera & motion; palette + backdrop; gesture pair + expressions; master 2D prompt; negative prompt. Locked character prompts are pasted verbatim (see `cast-bible.md`) with only action/expression, camera and background changed.
 
 ## Timing math
 
 - 30 fps → frames = seconds × 30.
-- 10 scenes at 3/4 s ≈ 37–40 s ≈ 1110–1200 frames.
+- 10 scenes × 4 s = 40 s = 1200 frames.
+- Script lines are fitted at ~15 characters per second; `atempo` is capped at 1.45 so a line never turns into chipmunk speech.
 - Keep every scene 2.5–4 s. No beat longer than 5 s.
 
 ## Audio stage (Kitten TTS 2 Pico)

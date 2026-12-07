@@ -91,6 +91,13 @@ export const KineticCaption: React.FC<BilingualCaptionProps> = ({
   const enWords = textEn.split(" ").filter(Boolean);
   const hiWords = textHi.split(" ").filter(Boolean);
 
+  // Reveal the whole line within ~62% of the scene so it is fully readable
+  // before the cut; shrink the type for long hooks so it never overflows.
+  const revealFrames = Math.max(6, Math.floor(duration * 0.62));
+  const enPerFrame = Math.max(1, Math.floor(revealFrames / Math.max(enWords.length, 1)));
+  const hiPerFrame = Math.max(1, Math.floor(revealFrames / Math.max(hiWords.length, 1)));
+  const enFont = textEn.length > 78 ? 42 : textEn.length > 56 ? 48 : 56;
+
   const renderLine = (
     words: string[],
     wordsPerFrame: number,
@@ -121,11 +128,8 @@ export const KineticCaption: React.FC<BilingualCaptionProps> = ({
     });
   };
 
-  const enPerFrame = Math.max(1, Math.floor(duration / Math.max(enWords.length, 1)));
-  const hiPerFrame = Math.max(1, Math.floor(duration / Math.max(hiWords.length, 1)));
-
   // Only render during this scene's window
-  if (frame < startFrame || frame >= startFrame + duration + 30) {
+  if (frame < startFrame || frame >= startFrame + duration) {
     return null;
   }
 
@@ -155,7 +159,7 @@ export const KineticCaption: React.FC<BilingualCaptionProps> = ({
             gap: 2,
           }}
         >
-          {renderLine(enWords, enPerFrame, 56, 800, 0)}
+          {renderLine(enWords, enPerFrame, enFont, 800, 0)}
         </div>
       )}
       {/* Hindi line (opt-in only) */}

@@ -28,6 +28,38 @@ def decode_mono(path):
     return np.frombuffer(raw, dtype=np.int16).astype(np.float32) / 32768.0
 
 
+def decode_mono_fitted(path, max_seconds):
+    """Decode a line and make sure it fits in max_seconds.
+
+    Speeds the line up with ffmpeg's pitch-preserving `atempo` when needed,
+    then hard-trims + fades if it still overruns.
+    """
+    voice = decode_mono(path)
+    dur = len(voice) / SR
+    if max_seconds <= 0.2 or dur <= max_seconds:
+        return voice
+
+    tempo = min(dur / max_seconds, 1.45)
+    cmd = [
+        "ffmpeg", "-v", "error", "-i", path,
+        "-filter:a", f"atempo={tempo:.4f}",
+        "-ac", "1", "-ar", str(SR), "-f", "s16le", "-",
+    ]
+    try:
+        raw = subprocess.check_output(cmd)
+        voice = np.frombuffer(raw, dtype=np.int16).astype(np.float32) / 32768.0
+    except subprocess.CalledProcessError:
+        pass  # keep the un-stretched voice; trim below
+
+    limit = int(max_seconds * SR)
+    if len(voice) > limit:
+        voice = voice[:limit].copy()
+        fade = min(int(0.06 * SR), len(voice))
+        if fade > 0:
+            voice[-fade:] *= np.linspace(1.0, 0.0, fade, dtype=np.float32)
+    return voice
+
+
 def make_background(n, sr):
     """Soft lo-fi chord pad + gentle kick + hats + vinyl noise."""
     out = np.zeros(n, dtype=np.float32)
@@ -93,7 +125,9 @@ def build_track(manifest, lines_dir, lang):
         if not os.path.exists(path):
             print(f"  [warn] missing {path}", file=sys.stderr)
             continue
-        voice = decode_mono(path)
+        # Leave a small gap so one scene's voice never bleeds into the next.
+        window = float(ln.get("durationSeconds") or 4.0) - 0.2
+        voice = decode_mono_fitted(path, window)
         start = int(ln["start"] * SR)
         end = min(start + len(voice), n)
         mix[start:end] += voice[: end - start]

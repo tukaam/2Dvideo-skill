@@ -10,18 +10,21 @@ Run after the master render. Report only what you measured or opened.
 - [ ] Codec **H.264 / yuv420p**.
 
 ## Content
-- [ ] **Both** English and Hindi captions appear in every scene.
+- [ ] **English captions** appear in every scene (Hindi audio never removes the English line; no Hindi-only frames).
 - [ ] Aryan matches locked design (jet-black hair, round silver glasses, sage-green oversize jacket, chai cup).
 - [ ] Meera matches locked design (wavy dark hair, pastel-yellow hairclip, cream-lavender cardigan).
+- [ ] **Motion in every scene**: pose changes between frames (breathing/gesture/walk-in/head turn), speaker's jaw moves, no frozen character.
+- [ ] Secondary physics visible: blink, hair/fabric sway, steam, sweat-drop or sparkle on the relevant beat.
+- [ ] Look changes across scenes: different palette and/or backdrop, camera move present.
 - [ ] First 3 s are a scroll-stopping hook.
 - [ ] Final frames visually match frame 0 (seamless loop).
 - [ ] Key numbers/stats pop (e.g. `100x`, `5 hrs`, `₹0`).
 
 ## Visual quality
-- [ ] No black/blank frames in the middle of the video.
+- [ ] No black/blank frames in the middle of the video (a hard cut may never start on an empty stage).
 - [ ] No text overflowing the frame; captions inside the safe center-lower zone (avoid bottom ~250 px and right ~120 px).
-- [ ] No distorted limbs / broken lineart.
-- [ ] Grain and vignette do not crush legibility.
+- [ ] No distorted limbs / broken lineart; hands stay attached to sleeves and the chai cup stays upright except during a sip.
+- [ ] Grain, vignette and speed lines do not crush legibility.
 
 ## Audio
 - [ ] `video.mp4` has an audio stream (not silent).

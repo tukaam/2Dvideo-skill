@@ -18,9 +18,20 @@ Paste relevant character block verbatim into every scene prompt. Change only act
 - **TTS ID:** `[Insert Female AI Voice ID]`
 - **Caption colour:** white + **pastel-yellow/coral** (`#ffd27a`) highlights.
 
+## Runtime implementation (single source of truth)
+
+| Character | Runtime file | Design + motion |
+|---|---|---|
+| Aryan (host) | `template/assets/HeroCharacter.tsx` | `src/components/ChaiActor.tsx` |
+| Meera | `template/assets/Meera.tsx` | `src/components/Meera.tsx` |
+
+Both components are SVG, fully frame-driven (no CSS animation, no random seeds): breathing + sway, blink (offset between the two), head turns, jaw/lip movement while speaking, 7 hand gestures (`idle`, `point`, `sip`, `wave`, `shrug`, `hold`, `think`), walk-in/out with step bob, hair/cardigan/jacket hem sway, chai steam, sweat-drops and sparkles. The scene passes `expression`, `gesture`, `speaking`, `enter` and position; the artist never redraws the cast per scene.
+
 ## Aesthetic (every scene)
 
 90s retro anime + Makoto Shinkai lighting; crisp cel-shaded 2D lineart; soft volumetric light beams; vibrant pastel/neon contrast; subtle film grain; expressive anime faces; clean **9:16 vertical** framing.
+
+The world adapts per scene from `src/theme.ts` (10 palettes) and `src/components/Backdrop.tsx` (8 scenographies: studio, room, city, transit, rooftop, space, grid, paper), while the two locked designs above never change.
 
 ## Negative prompt (guardrails)
 
