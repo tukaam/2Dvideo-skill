@@ -19,14 +19,14 @@ The tee is picked from the prompt (`detectGenre`) or forced with `--genre`. Each
 
 | Genre | Beat order | Reads as |
 |---|---|---|
-| `explainer` | hook → hard → cost → pause → shift → win → proof → scale → count → loop | the original "hard way vs smart way" |
-| `comparison` | hook → hard → cost → pause → shift → win → proof → scale → count → loop | old way vs the fix |
-| `listicle` | hook → hard → truth → shift → proof → win → ask → demo → count → loop | N mistakes / N steps |
-| `story` | hook → hard → truth → cost → pause → shift → win → proof → ask → loop | a small narrative arc |
-| `myth` | hook → truth → hard → cost → shift → proof → win → scale → count → loop | myth → correction |
-| `promo` | hook → hard → shift → demo → win → proof → cost → scale → count → loop | product/problem/solution |
-| `motivation` | hook → truth → hard → pause → shift → win → proof → ask → count → loop | quote-driven push |
-| `quote` | hook → truth → pause → hard → shift → win → proof → scale → ask → loop | one line, unpacked |
+| `explainer` | hook → hard → cost → pause → shift → **demo** → proof → scale → count → loop | teaches a method, one step at a time |
+| `comparison` | hook → hard → cost → pause → shift → **win** → proof → scale → count → loop | old way vs the fix |
+| `listicle` | hook → **cost** → **hard** → pause → shift → win → demo → proof → count → loop | N mistakes / N steps |
+| `story` | hook → hard → cost → pause → shift → win → proof → **ask** → count → loop | a small narrative arc |
+| `myth` | hook → **truth** → hard → cost → pause → shift → proof → win → count → loop | myth → correction |
+| `promo` | hook → hard → **shift** → demo → win → proof → cost → scale → count → loop | product/problem/solution |
+| `motivation` | hook → hard → cost → pause → shift → **scale** → proof → win → count → loop | quote-driven push |
+| `quote` | hook → **truth** → cost → pause → shift → proof → win → scale → count → loop | one line, unpacked |
 
 Because beats are roles rather than fixed scene numbers, decor and VFX follow the beat: `cost` → crowd grid, `scale` → orbited planet, `count` → countdown numeral, `proof` → before/after split, `pause`/`loop` → rising steam.
 

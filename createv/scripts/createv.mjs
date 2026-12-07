@@ -271,7 +271,7 @@ const GENRES = {
     ],
   },
   story: {
-    roles: ["hook", "hard", "cost", "pause", "shift", "win", "proof", "scale", "count", "loop"],
+    roles: ["hook", "hard", "cost", "pause", "shift", "win", "proof", "ask", "count", "loop"],
     names: ["THE HOOK", "WHERE IT STARTED", "WHAT BROKE", "THE TURN", "WHAT CHANGED", "THE RESULT", "THE PROOF", "THE LESSON", "THE MOMENT", "THE LOOP"],
     lines: [
       "{hook}",
