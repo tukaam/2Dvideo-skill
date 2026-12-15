@@ -6,12 +6,14 @@ Input: a single quoted topic, quote, story or promo line. Output: a **60 s or lo
 
 | Stage | Skill family | Artifact | Gate |
 |---|---|---|---|
-| 0. Spec | absolute | `spec.md` (promise, duration, languages, success criteria) | spec written before build |
+| 0. Spec | absolute | `spec.md` (promise, duration, languages, style, success criteria) | spec written before build |
 | 1. Hooks + script | content-skills | `content/script.md` | niche-appropriate hook + complete 10-beat script |
 | 2. Treatment + timeline + scene sheet | video-director | `content/scene-sheet.md`, `content/timeline.json` | 15+ shots, 60 s minimum, loop matches, each beat carries palette + backdrop + camera + gestures + timing + layer stack |
 | 3. Remotion build | remotion-dev | `src/` composition | bundles without error |
 | 4. Verify | absolute + video-director | still + QA report | QA checklist passes |
 | 5. Deliver | — | `video.mp4`, `REPORT.md` | honest report |
+
+The **style** (`--style`, default `anime`) is chosen at stage 0 and rides through every later stage: it narrows the palettes and backdrops the generator may use, replaces the art direction in the scene sheet, and picks the paper/ink skin and caption voice in the render (`styles.mjs` + `src/style.ts`). Six presets ship; the map to the wider Lemo-Opuscar library and the recipe for adding one are in `style-library.md`.
 
 ## Genre structures (video-director register)
 
@@ -58,11 +60,11 @@ Three roles — `truth`, `proof`, `count` — read better as motion design than 
 Composited in this order, all frame-driven CSS, no assets:
 
 ```
-backdrop → depth haze → decor/VFX → cast
-→ foreground bokeh → atmosphere → bloom → grade → vignette → halation → grain → captions
+backdrop → style ground (paper / ink duotone / plate / halftone-grid) → depth haze → decor/VFX → cast
+→ foreground bokeh → atmosphere → style finish (plate drift, ink bleed) → bloom → grade → vignette → halation → grain → captions
 ```
 
-`layersFor(paletteKey, role, backdrop)` derives the values; they are also printed into the scene prompt as `L4`–`L8` so a still generator can reproduce the shot.
+`layersFor(paletteKey, role, backdrop)` derives the values; they are also printed into the scene prompt as `L4`–`L8` so a still generator can reproduce the shot. `L11 STYLE` carries the chosen preset's art direction and `L12 NEGATIVE` merges the style's avoid-list; see `style-library.md`.
 
 ## Anime timing (per beat)
 
@@ -84,7 +86,7 @@ Details and the frame-budget table: `animation-timing.md`.
 
 ## Scene prompt sheet requirements
 
-For each micro-scene: timestamp & duration; VO/audio sync + SFX; camera & motion; **timing** (drawing rate, hit point, impact, whip); palette + backdrop; gesture pair + expressions; master 2D prompt; the enhancement layer stack (`L1`–`L11`); negative prompt. Locked character prompts are pasted verbatim (see `cast-bible.md`) with only action/expression, camera and background changed. For a `focus: "none"` beat, `L2` and `L9` say so — no faces, no hands, the graphic carries the frame.
+For each micro-scene: timestamp & duration; VO/audio sync + SFX; camera & motion; **timing** (drawing rate, hit point, impact, whip); palette + backdrop; gesture pair + expressions; master 2D prompt; the enhancement layer stack (`L1`–`L11 STYLE`, `L12 NEGATIVE`); negative prompt. Locked character prompts are pasted verbatim (see `cast-bible.md`) with only action/expression, camera and background changed. For a `focus: "none"` beat, `L2` and `L9` say so — no faces, no hands, the graphic carries the frame.
 
 ## Timing math
 

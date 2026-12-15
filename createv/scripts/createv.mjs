@@ -8,17 +8,20 @@
  *                                         [--width 1080] [--height 1920]
  *                                         [--lang en|hi] [--tts auto|kitten|sapi]
  *                                         [--dual-audio] [--seconds 60]
+ *                                         [--style anime|inkwash|ukiyoe|riso|blueprint|newsprint]
  *
  * What it does (deterministic, no network for content):
  *   1. Parses the topic into a story brief and picks a genre (or takes --genre).
- *   2. Writes content/script.md  (Aryan & Meera banter; English subtitles).
- *   3. Writes content/scene-sheet.md (4 s shots, 60 s+ total, layered prompts,
+ *   2. Picks the visual style (--style, default anime): its palette family, its
+ *      backdrops and its art direction are what the rest of the sheet uses.
+ *   3. Writes content/script.md  (Aryan & Meera banter; English subtitles).
+ *   4. Writes content/scene-sheet.md (4 s shots, 60 s+ total, layered prompts,
  *      per-shot timing sheet).
- *   4. Writes content/timeline.json + content/tasks.json.
- *   5. Scaffolds a complete Remotion project from ./template into <out>/.
- *   6. Generates src/scenesConfig.ts with English captions + the layer stack.
- *   7. Builds the voiceover with Kitten TTS 2 Pico (SAPI fallback), muxes audio.
- *   8. Optionally renders a still and/or the MP4.
+ *   5. Writes content/timeline.json + content/tasks.json.
+ *   6. Scaffolds a complete Remotion project from ./template into <out>/.
+ *   7. Generates src/scenesConfig.ts with English captions + the layer stack.
+ *   8. Builds the voiceover with Kitten TTS 2 Pico (SAPI fallback), muxes audio.
+ *   9. Optionally renders a still and/or the MP4.
  *
  * If run inside an existing node project (node_modules/remotion found by
  * walking up), it reuses those modules; otherwise it runs `npm install`.
@@ -29,6 +32,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { execSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { STYLES, DEFAULT_STYLE, resolveStyle, styleList } from "../styles.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const TEMPLATE_DIR = path.resolve(__dirname, "..", "template");
@@ -58,8 +62,18 @@ const argv = parseArgs(process.argv.slice(2));
 const topicRaw = argv._.join(" ").trim();
 if (!topicRaw) {
   console.error(
-    'Usage: node scripts/createv.mjs "<TOPIC>" [--out <dir>] [--render] [--still] [--frames <n>] [--seconds 60] [--genre <name>] [--anim smooth|twos|threes|auto] [--all-cast]'
+    'Usage: node scripts/createv.mjs "<TOPIC>" [--out <dir>] [--render] [--still] [--frames <n>] [--seconds 60] [--genre <name>] [--anim smooth|twos|threes|auto] [--all-cast] [--style <id>]'
   );
+  console.error("\nStyles:\n" + styleList());
+  process.exit(1);
+}
+
+/* Visual style: one preset per video, chosen by id, Lemo-Opuscar slug or alias.
+   `anime` is the house look; the others borrow a library style as a treatment. */
+const style = resolveStyle(argv.flags.style ?? argv.flags.skin);
+if (!style) {
+  console.error(`Unknown --style "${argv.flags.style ?? argv.flags.skin}".`);
+  console.error("Styles:\n" + styleList());
   process.exit(1);
 }
 
@@ -253,7 +267,7 @@ const GENRES = {
     names: ["THE HOOK", "THE PROBLEM", "WHY IT HAPPENS", "THE PAUSE", "STEP ONE", "STEP TWO", "THE PROOF", "THE SCALE", "THE SHORTCUT", "THE LOOP"],
     lines: [
       "{hook}",
-      "Most people get {topic} backwards.",
+      "Most people get the order backwards.",
       "It's not effort. It's the order you do it in.",
       "Stop. Chai first, then the fix.",
       "Start with the smallest possible version.",
@@ -496,27 +510,37 @@ function drawingRateFor(anim, genreKey) {
  * every pass — world, depth, air, light, grade, staging, timing — is explicit and
  * can be reused by a still generator or read by a human.
  */
-function promptLayers({ beat, role, paletteKey, backdrop, cameraMove, focus, gestureA, gestureM, aryanExpression, meeraExpression, layers, timing }) {
+function promptLayers({ beat, role, paletteKey, backdrop, cameraMove, focus, gestureA, gestureM, aryanExpression, meeraExpression, layers, timing, style }) {
   const castFree = focus === "none";
+  const skin = style || STYLES[DEFAULT_STYLE];
   return [
     `L1 SUBJECT — ${beat} (beat: ${role}).`,
     castFree
       ? `L2 CAST LOCK — none this beat: no characters in frame, no faces, no hands. The beat is carried by type and graphics, so the video gets a change of texture.`
       : `L2 CAST LOCK — Aryan: young Indian anime guy (22), messy jet-black hair with soft brown highlights, thin round silver glasses, oversized sage-green utility jacket over a black crew-neck tee, warm white ceramic chai cup. Meera: young Indian anime girl (21), shoulder-length dark wavy hair with a pastel-yellow hairclip, expressive dark-brown eyes, cream-and-lavender cardigan over a white top.`,
-    `L3 WORLD — ${backdrop} set in the ${paletteKey} palette, 90s retro anime with Makoto Shinkai lighting, crisp cel-shaded lineart.`,
+    `L3 WORLD — ${backdrop} set in the ${paletteKey} palette, ${skin.sheet}.`,
     `L4 DEPTH — depth haze at ${layers.haze} behind the cast, parallax on a ${cameraMove} camera.`,
     `L5 ATMOSPHERE — ${layers.atmosphere} particles drifting through the air.`,
     `L6 FOREGROUND — blurred ${layers.foreground} passing in front of the lens.`,
     `L7 LIGHT — bloom ${layers.bloom}, halation ${layers.halation}, rim light from the palette accent.`,
-    `L8 GRADE — ${layers.grade} grade, vignette, 5% film grain.`,
+    `L8 GRADE — ${layers.grade} grade, vignette, ${Math.round((skin.grain ?? 0.05) * 100)}% film grain.`,
     `L9 STAGING — ${
       castFree
         ? `graphic-only frame: a hard-cut motion-design beat, headline slams in at the hit frame and the graphic builds with it`
         : `${focus} in frame, Aryan ${aryanExpression} gesture ${gestureA}, Meera ${meeraExpression} gesture ${gestureM}`
     }.`,
     `L10 TIMING — ${timing.drawingRate === 1 ? "on ones (full frame rate)" : `drawn on ${timing.drawingRate === 2 ? "twos" : "threes"} (${Math.round(30 / timing.drawingRate)} drawings/s)`}; ${timing.anticipationFrames}f anticipation, ${timing.actionFrames}f action, ${Math.round(timing.overshoot * 100)}% overshoot, ${timing.settleFrames}f settle; action lands at ${Math.round(timing.hitAt * 100)}% of the shot${timing.impact ? "; 2-frame impact frame (invert + focus lines)" : ""}${timing.whipIn ? "; 6-frame whip-pan entrance with motion blur" : ""}.`,
-    `L11 NEGATIVE — ${NEGATIVE}.`,
+    `L11 STYLE — ${skin.label} (${skin.lemo}): ${skin.blurb}`,
+    `L12 NEGATIVE — ${NEGATIVE}, ${skin.avoid}.`,
   ];
+}
+
+/** Swap the default anime art direction in a shot prompt for the chosen style. */
+function styledPrompt(prompt, style) {
+  const base = prompt
+    .replace(/\s*90s retro anime.*$/i, "")
+    .replace(/[,\s]+$/, "");
+  return `${base}, ${style.sheet}, 9:16 vertical`;
 }
 
 /** Fill {placeholders} in a beat line from the topic context. */
@@ -534,6 +558,11 @@ function buildScenes(topic, opts = {}) {
   const { clean } = splitTopic(topic);
   const genreKey = opts.genre || detectGenre(clean, opts.genreFlag);
   const genre = GENRES[genreKey] || GENRES.explainer;
+  /* One style per video: it narrows the palettes and backdrops the generator
+     draws from, and its art direction replaces the default anime line. */
+  const style = opts.style || STYLES[DEFAULT_STYLE];
+  const paletteCycle = style.palettes && style.palettes.length ? style.palettes : PALETTE_CYCLE;
+  const backdropCycle = style.backdrops && style.backdrops.length ? style.backdrops : BACKDROP_CYCLE;
 
   const ctx = {
     hook: buildHook(clean, 4),
@@ -597,21 +626,30 @@ function buildScenes(topic, opts = {}) {
     seenRoles.set(role, seen + 1);
 
     let paletteKey = opts.palette || (themeSet ? themeSet[i % themeSet.length] : look.palette);
+    /* Keep the shot inside the style's palette family without flattening it:
+       a look whose palette is outside the family falls back to the family. */
+    if (!opts.palette && paletteCycle.length && !paletteCycle.includes(paletteKey)) {
+      paletteKey = paletteCycle[i % paletteCycle.length];
+    }
     let backdrop = opts.backdrop || look.backdrop;
+    if (!opts.backdrop && backdropCycle.length && !backdropCycle.includes(backdrop)) {
+      backdrop = backdropCycle[i % backdropCycle.length];
+    }
     let cameraMove = look.cameraMove;
     if (seen > 0) {
       if (!opts.palette) {
-        const at = PALETTE_CYCLE.indexOf(paletteKey);
-        paletteKey = PALETTE_CYCLE[(at + 3 * seen) % PALETTE_CYCLE.length];
+        const at = paletteCycle.indexOf(paletteKey);
+        paletteKey = paletteCycle[(at + 3 * seen) % paletteCycle.length];
       }
       if (!opts.backdrop) {
-        const at = BACKDROP_CYCLE.indexOf(backdrop);
-        backdrop = BACKDROP_CYCLE[(at + 2 * seen) % BACKDROP_CYCLE.length];
+        const at = backdropCycle.indexOf(backdrop);
+        backdrop = backdropCycle[(at + 2 * seen) % backdropCycle.length];
       }
       cameraMove = CAMERA_CYCLE[(CAMERA_CYCLE.indexOf(cameraMove) + seen) % CAMERA_CYCLE.length];
     }
 
     const layers = layersFor(paletteKey, role, backdrop);
+    if (style.grade) layers.grade = style.grade;
 
     /* Timing sheet for this shot — drives the prompt layer AND the renderer. */
     const drawingRate = drawingRateFor(opts.anim, genreKey);
@@ -639,6 +677,7 @@ function buildScenes(topic, opts = {}) {
       meeraExpression,
       layers,
       timing,
+      style,
     });
 
     const label =
@@ -661,8 +700,8 @@ function buildScenes(topic, opts = {}) {
       captionColor: focus === "meera" ? "pastel-yellow" : "mint-cyan",
       sfx: shot.sfx,
       camera: shot.camera,
-      prompt: shot.prompt,
-      negativePrompt: NEGATIVE,
+      prompt: styledPrompt(shot.prompt, style),
+      negativePrompt: `${NEGATIVE}, ${style.avoid}`,
       layerStack,
 
       // visual direction
@@ -730,6 +769,10 @@ export const FPS = ${fps};
 export const TOTAL_FRAMES = ${totalFrames};
 export const SECONDS = ${Math.round(totalFrames / fps)};
 
+/** Visual style preset (createv --style). See createv/styles.mjs + src/style.ts. */
+export type StyleId = "anime" | "inkwash" | "ukiyoe" | "riso" | "blueprint" | "newsprint";
+export const STYLE: StyleId = ${JSON.stringify(meta.style || "anime")};
+
 export interface SceneEntry {
   id: string;
   name: string;
@@ -795,7 +838,7 @@ export function isLoopZone(frame: number): boolean {
 }
 
 // ---------------------------------------------------------------- markdown writers
-function buildScriptMd(topic, scenes) {
+function buildScriptMd(topic, scenes, meta = {}) {
   const { waste, alt } = splitTopic(topic);
   const genre = scenes[0]?.genre ?? "explainer";
   const hookLine = scenes[0]?.voEn ?? "";
@@ -803,6 +846,7 @@ function buildScriptMd(topic, scenes) {
 
 **Input topic:** ${topic}
 **Story shape (genre):** ${genre}
+**Visual style:** ${meta.styleLabel || "2D anime"}${meta.lemo ? ` (Lemo-Opuscar: ${meta.lemo})` : ""}
 **Beat 1 (hook):** ${hookLine}
 **Contrast:** ${waste} → ${alt}
 
@@ -819,12 +863,12 @@ ${scenes.map((s) => `- [${s.id}] ${s.startSeconds}s–${s.startSeconds + s.durat
 ${scenes.map((s) => `- [${s.id}] — **${s.speaker}**: ${s.voHi}`).join("\n")}
 
 ## Section 5 — Hashtags
-- EN: #shorts #${genre} #2danime #storytelling #tips #anime
+- EN: #shorts #${genre} #${meta.style && meta.style !== "anime" ? meta.style : "2danime"} #storytelling #tips #anime
 - HI: #शॉर्ट्स #${genre} #हिंदी #टिप्स #एनिमेशन
 `;
 }
 
-function buildSceneSheetMd(scenes) {
+function buildSceneSheetMd(scenes, meta = {}) {
   const blocks = scenes.map((s) => {
     const startM = Math.floor(s.startSeconds / 60);
     const startS = String(s.startSeconds % 60).padStart(2, "0");
@@ -842,7 +886,12 @@ ${(s.layerStack ?? []).map((l) => `  - ${l}`).join("\n") || "  - (none)"}
 - **Negative Prompt:** ${s.negativePrompt}
 `;
   });
-  return `# /createv — Scene-by-Scene 2D Prompt Sheet\n\n${blocks.join("\n---\n\n")}`;
+  return `# /createv — Scene-by-Scene 2D Prompt Sheet
+
+**Visual style:** ${meta.styleLabel || "2D anime"}${meta.lemo ? ` (Lemo-Opuscar: ${meta.lemo})` : ""}
+**Look:** ${meta.lookSummary || "-"}
+
+${blocks.join("\n---\n\n")}`;
 }
 
 function buildTimeline(scenes) {
@@ -1115,18 +1164,27 @@ const scenes = buildScenes(topic, {
   backdrop: argv.flags.backdrop,
   seconds: Number(argv.flags.seconds) || 60,
   anim: argv.flags.anim || "smooth",
+  style,
 });
-const meta = { topic, genre: scenes[0]?.genre };
+const meta = {
+  topic,
+  genre: scenes[0]?.genre,
+  style: style.id,
+  styleLabel: style.label,
+  lemo: style.lemo,
+  lookSummary: [...new Set(scenes.map((s) => `${s.palette}/${s.backdrop}`))].join(", "),
+};
 
 console.log(`genre : ${meta.genre}`);
+console.log(`style : ${style.label} (${style.lemo})`);
 console.log(`look  : ${[...new Set(scenes.map((s) => `${s.palette}/${s.backdrop}`))].join(", ")}`);
 
 // 3) write content files
 console.log(`[2/6] Writing content/`);
 const contentDir = rs(outDir, "content");
 ensureDir(contentDir);
-fs.writeFileSync(rs(contentDir, "script.md"), buildScriptMd(topic, scenes), "utf8");
-fs.writeFileSync(rs(contentDir, "scene-sheet.md"), buildSceneSheetMd(scenes), "utf8");
+fs.writeFileSync(rs(contentDir, "script.md"), buildScriptMd(topic, scenes, meta), "utf8");
+fs.writeFileSync(rs(contentDir, "scene-sheet.md"), buildSceneSheetMd(scenes, meta), "utf8");
 fs.writeFileSync(rs(contentDir, "timeline.json"), JSON.stringify(buildTimeline(scenes), null, 2), "utf8");
 fs.writeFileSync(
   rs(contentDir, "tasks.json"),
@@ -1135,6 +1193,8 @@ fs.writeFileSync(
       slug,
       topic,
       status: "built",
+      style: style.id,
+      styleLabel: style.label,
       createdAt: new Date().toISOString(),
       scenes: scenes.length,
       durationSeconds: scenes.reduce((a, s) => a + s.durationSeconds, 0),

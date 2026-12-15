@@ -23,6 +23,13 @@ Run after the master render. Report only what you measured or opened.
 - [ ] Characters fill the frame (a two-shot at ~56-62% of stage height, a solo at ~70%) - not tiny figures in an empty room.
 - [ ] Graphic-only beats (`focus: "none"`) are composed, not empty: headline + graphic + chapter bar, caption running and never colliding with the art.
 
+## Style (`--style`)
+- [ ] `STYLE` in `src/scenesConfig.ts` matches the requested preset, and every shot's palette/backdrop comes from that preset's family.
+- [ ] The scene sheet's master prompts and `L11 STYLE` / `L12 NEGATIVE` carry the style's art direction, not the default anime line.
+- [ ] The world reads as the style (paper tooth, ink, plate drift, halftone or drafting grid) at two different frames.
+- [ ] The cast still looks like Aryan and Meera: their greens and lavenders survive the treatment - the style prints the world, not the faces.
+- [ ] Captions are legible on the stock: dark ink on light stock (no grey scrim slab), white type with an ink-tinted scrim on blue print / newsprint.
+
 ## Content
 - [ ] **English captions** appear in every scene (Hindi audio never removes the English line; no Hindi-only frames).
 - [ ] Aryan matches locked design (jet-black hair, round silver glasses, sage-green oversize jacket, chai cup).

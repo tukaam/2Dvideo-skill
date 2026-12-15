@@ -1,12 +1,14 @@
 import React from "react";
 import { useCurrentFrame } from "remotion";
-import { SCENES, getSceneFrameRange } from "../scenesConfig";
+import { SCENES, STYLE, getSceneFrameRange } from "../scenesConfig";
 import type { CameraMove, Focus, Gesture, LayerStack, PaletteKey } from "../theme";
 import { palette as getPalette } from "../theme";
+import { getSkin } from "../style";
 import { Backdrop } from "../components/Backdrop";
 import { HeroCharacter } from "../../assets/HeroCharacter";
 import { Meera } from "../../assets/Meera";
 import { KineticCaption } from "../components/KineticCaption";
+import { StyleLayer } from "../components/StyleLayer";
 import { Atmosphere, ColorGrade, DepthHaze, Foreground, Halation, LightBloom } from "../components/Layers";
 import { ImpactFrame, Smear, WhipIn } from "../components/Motion";
 import { BeatGraphics } from "../components/BeatGraphics";
@@ -42,6 +44,9 @@ export const Scene: React.FC<SceneProps> = ({ sceneId }) => {
   const progress = Math.min(1, Math.max(0, (frame - start) / duration));
 
   const theme = getPalette((entry as ExtraScene).palette);
+  /* One style per video: `createv --style ukiyoe` writes STYLE, and every shot
+     shares its paper, duotone and caption voice. */
+  const skin = getSkin(STYLE);
   const backdrop = (entry as ExtraScene).backdrop ?? "studio";
   const camera = (entry as ExtraScene).cameraMove ?? "push";
   const focus = (entry as ExtraScene).focus ?? "both";
@@ -147,6 +152,11 @@ export const Scene: React.FC<SceneProps> = ({ sceneId }) => {
           />
         )}
 
+        {/* style treatment, world half: paper stock, ink duotone, plate offset,
+            halftone / drafting grid. Sits under the cast so the characters keep
+            their locked colours — the *world* is the print. */}
+        <StyleLayer skin={skin} variant="ground" />
+
         {/* cozy sunbeams / dramatic aura behind the cast */}
         {cozyBeat && <SunBeams color={theme.highlight} intensity={0.3 * moodIn} />}
         {panicBeat && <DarkAura intensity={0.4 * moodIn} color={theme.dark ? "#7c3aed" : "#5b2a86"} />}
@@ -220,6 +230,10 @@ export const Scene: React.FC<SceneProps> = ({ sceneId }) => {
         {/* L5/L6 — air in front of the cast: bokeh + drifting particles */}
         <Foreground kind={foreground} color={theme.highlight} strength={0.42 * moodIn} />
         <Atmosphere kind={atmosphere} color={theme.highlight} strength={0.5} />
+
+        {/* style treatment, finish half: plate drift + ink bleed at the frame
+            edge, applied over everything so the cast sits on the same sheet */}
+        <StyleLayer skin={skin} variant="finish" />
         </div>
       </WhipIn>
 
@@ -265,20 +279,24 @@ export const Scene: React.FC<SceneProps> = ({ sceneId }) => {
 
       {/* Legibility scrim: keeps white subtitles readable over a bright floor or
           a peach wall without hiding the artwork. Three stops so the top edge
-          never shows as a band across the frame. */}
-      <div
-        style={{
-          position: "absolute",
-          left: 0,
-          right: 0,
-          bottom: 0,
-          height: "36%",
-          background:
-            "linear-gradient(to top, rgba(8,10,24,0.38) 0%, rgba(8,10,24,0.20) 36%, rgba(8,10,24,0.08) 68%, rgba(8,10,24,0) 100%)",
-          zIndex: 99,
-          pointerEvents: "none",
-        }}
-      />
+          never shows as a band across the frame. Tinted with the style's ink so
+          a print look gets an ink wash under the type, not a grey rectangle.
+          Styles printed on light stock drop the scrim: their captions are dark
+          ink on paper and a slab under them would break the sheet. */}
+      {!skin.lightCaption && (
+        <div
+          style={{
+            position: "absolute",
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: "36%",
+            background: `linear-gradient(to top, rgba(${skin.scrim},0.46) 0%, rgba(${skin.scrim},0.24) 36%, rgba(${skin.scrim},0.09) 68%, rgba(${skin.scrim},0) 100%)`,
+            zIndex: 99,
+            pointerEvents: "none",
+          }}
+        />
+      )}
 
       {/* Kinetic English captions (subtitles are always English) */}
       <KineticCaption
@@ -288,9 +306,15 @@ export const Scene: React.FC<SceneProps> = ({ sceneId }) => {
         startFrame={start}
         duration={duration}
         highlightWords={highlightsFor(entry.voEn)}
+        font={skin.caption.font}
+        weight={skin.caption.weight}
+        color={skin.caption.color}
+        highlightA={skin.caption.highlightA}
+        highlightM={skin.caption.highlightM}
+        textShadow={skin.caption.shadow}
       />
 
-      <FilmGrain opacity={0.05} />
+      <FilmGrain opacity={skin.grain} />
 
       {SHOW_SCENE_LABELS && (
         <div

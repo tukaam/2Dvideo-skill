@@ -11,6 +11,10 @@ export const FPS = 30;
 export const TOTAL_FRAMES = 1200;
 export const SECONDS = 40;
 
+/** Visual style preset (createv --style). See styles.mjs + src/style.ts. */
+export type StyleId = "anime" | "inkwash" | "ukiyoe" | "riso" | "blueprint" | "newsprint";
+export const STYLE: StyleId = "anime";
+
 export type PaletteKey =
   | "sunset" | "pastel" | "midnight" | "cyber" | "monsoon"
   | "cafe" | "forest" | "candy" | "sand" | "mono";

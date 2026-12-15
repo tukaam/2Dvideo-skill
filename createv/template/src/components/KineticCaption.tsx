@@ -28,6 +28,13 @@ interface BilingualCaptionProps {
    * audio may be Hindi while subtitles stay English, per project rule.
    */
   mode?: "en" | "hi" | "both";
+  /** Style-preset typography (see src/style.ts); defaults to the house look. */
+  font?: string;
+  weight?: number;
+  color?: string;
+  highlightA?: string;
+  highlightM?: string;
+  textShadow?: string;
 }
 
 interface WordSpanProps {
@@ -39,6 +46,7 @@ interface WordSpanProps {
   highlight: boolean;
   fontSize: number;
   fontWeight: number;
+  shadow: string;
 }
 
 const WordSpan: React.FC<WordSpanProps> = ({
@@ -49,6 +57,7 @@ const WordSpan: React.FC<WordSpanProps> = ({
   highlight,
   fontSize,
   fontWeight,
+  shadow,
 }) => {
   // PUNCHY pop: scale from 1.4 -> 1.0 as it reveals
   const scale = 0.6 + 0.4 * progress;
@@ -65,7 +74,7 @@ const WordSpan: React.FC<WordSpanProps> = ({
         lineHeight: 1.25,
         opacity,
         transform: `translateY(${translateY}px) scale(${scale})`,
-        textShadow: "0 3px 8px rgba(0,0,0,0.85), 0 0 18px rgba(0,0,0,0.55)",
+        textShadow: shadow,
         whiteSpace: "pre",
       }}
     >
@@ -83,11 +92,17 @@ export const KineticCaption: React.FC<BilingualCaptionProps> = ({
   duration,
   highlightWords = [],
   mode = "en",
+  font = '"Arial", "Helvetica Neue", Helvetica, sans-serif',
+  weight = 800,
+  color = "#ffffff",
+  highlightA = "#3dfff0",
+  highlightM = "#ffd27a",
+  textShadow = "0 3px 8px rgba(0,0,0,0.85), 0 0 18px rgba(0,0,0,0.55)",
 }) => {
   const frame = useCurrentFrame();
 
-  const baseColor = "#ffffff";
-  const highlightColor = speaker === "ARYAN" ? "#3dfff0" : "#ffd27a";
+  const baseColor = color;
+  const highlightColor = speaker === "ARYAN" ? highlightA : highlightM;
 
   const enWords = textEn.split(" ").filter(Boolean);
   const hiWords = textHi.split(" ").filter(Boolean);
@@ -124,6 +139,7 @@ export const KineticCaption: React.FC<BilingualCaptionProps> = ({
           highlight={isKey}
           fontSize={fontSize}
           fontWeight={fontWeight}
+          shadow={textShadow}
         />
       );
     });
@@ -148,7 +164,7 @@ export const KineticCaption: React.FC<BilingualCaptionProps> = ({
         gap: 14,
         zIndex: 100,
         pointerEvents: "none",
-        fontFamily: '"Arial", "Helvetica Neue", Helvetica, sans-serif',
+        fontFamily: font,
       }}
     >
       {/* English line (always shown) */}
@@ -161,7 +177,7 @@ export const KineticCaption: React.FC<BilingualCaptionProps> = ({
             gap: 2,
           }}
         >
-          {renderLine(enWords, enPerFrame, enFont, 800, 0)}
+          {renderLine(enWords, enPerFrame, enFont, weight, 0)}
         </div>
       )}
       {/* Hindi line (opt-in only) */}

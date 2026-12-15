@@ -16,7 +16,13 @@ export type PaletteKey =
   | "forest"
   | "candy"
   | "sand"
-  | "mono";
+  | "mono"
+  /* print-stock palettes used by the `--style` presets (see style.ts / styles.mjs) */
+  | "washi"
+  | "ricepaper"
+  | "risoInk"
+  | "draft"
+  | "press";
 
 export interface Palette {
   /** background gradient */
@@ -43,6 +49,15 @@ export const PALETTES: Record<PaletteKey, Palette> = {
   candy:   { from: "#ffe259", to: "#ffa751", accent: "#ff6b6b", accent2: "#4d96ff", highlight: "#fff3b0", dark: false },
   sand:    { from: "#f6d365", to: "#fda085", accent: "#b45309", accent2: "#0ea5e9", highlight: "#fde68a", dark: false },
   mono:    { from: "#101014", to: "#3a3a44", accent: "#e5e7eb", accent2: "#9ca3af", highlight: "#ffffff", dark: true },
+
+  /* --- print-stock grounds for the style presets -------------------------
+     These are not moods, they are paper and ink: the style's overlay only has
+     to add tooth and misregistration on top of a ground that already reads. */
+  washi:   { from: "#f4e7c8", to: "#dcc9a0", accent: "#1e3a63", accent2: "#b8362c", highlight: "#b8362c", dark: false },
+  ricepaper:{ from: "#f7f5ef", to: "#dcd8cf", accent: "#2b303a", accent2: "#7c8794", highlight: "#2b303a", dark: false },
+  risoInk: { from: "#f9eef2", to: "#cfe9ee", accent: "#ff2f7a", accent2: "#12a9bd", highlight: "#e4145f", dark: false },
+  draft:   { from: "#062a5e", to: "#0b4a9c", accent: "#cfe8ff", accent2: "#7fe6ff", highlight: "#7fe6ff", dark: true },
+  press:   { from: "#d3c7ad", to: "#5d5344", accent: "#a8261c", accent2: "#e8e0cd", highlight: "#7a1a12", dark: true },
 };
 
 export type BackdropKey =

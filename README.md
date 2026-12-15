@@ -34,10 +34,25 @@ You get:
 
 1. **Section 1 — Viral hooks & titles**
 2. **Section 2 — Voiceover script** in the video's language (English by default; Hindi when asked) with timestamps
-3. **Section 3 — Scene-by-scene 2D anime prompt sheet** (15+ scenes, each with an `L1`–`L11` layer stack)
+3. **Section 3 — Scene-by-scene 2D prompt sheet** (15+ scenes, each with an `L1`–`L12` layer stack, art-directed by the chosen style)
 4. **Section 4 — Shorts tags & hashtags** (EN + HI)
 5. **A rendered `video.mp4`** — 1080×1920, 30 fps, **60 s or longer**, H.264, **English subtitles**, seamless loop, with **Kitten TTS voiceover + lo-fi music + SFX**
 6. **Optional dual-audio** — `--dual-audio` adds `video_dual_audio.mkv` with two selectable tracks tagged `eng` and `hin`
+
+## Visual styles
+
+One style per video, chosen with `--style`. A style is a treatment, not a filter: it fixes the paper, the ink, the palette family, the backdrops the world may use, the art direction in the prompt sheet, and the voice of the captions.
+
+| `--style` | Look | Captions |
+|---|---|---|
+| `anime` *(default)* | the house 90s cel-anime look | bold Arial, white + mint/pastel-yellow |
+| `inkwash` | sumi-e on rice paper, cool ink, deep falloff | serif, dark indigo ink |
+| `ukiyoe` | Edo woodblock: washi, indigo, vermilion plate | serif, dark indigo, vermilion highlights |
+| `riso` | two-ink risograph, halftone, misregistration | heavy sans, misregistered pink/cyan |
+| `blueprint` | engineering blueprint, drafting grid | monospace, white on blue |
+| `newsprint` | cheap stock, black halftone, red plate drift | serif, white on newsprint |
+
+The print treatment is drawn in two passes — paper and ink **under** the cast so the world reads as a print, plate drift and ink bleed **over** it — so Aryan and Meera keep their locked colours in every style. These six channel styles from the **Lemo-Opuscar** library (~100 film styles, installed separately); `createv/references/style-library.md` maps common asks to a preset, shows where the library lives, and documents how to add a preset for a look that is not shipped.
 
 ## The locked cast
 
@@ -101,11 +116,14 @@ node createv/scripts/createv.mjs "your topic" --out ./out/demo --all-cast --rend
 # same video but Hindi voiceover (subtitles stay English)
 node createv/scripts/createv.mjs "your topic in Hindi" --out ./out/demo --render
 
+# pick a visual style (anime | inkwash | ukiyoe | riso | blueprint | newsprint)
+node createv/scripts/createv.mjs "your topic" --out ./out/demo --style ukiyoe --render
+
 # fast draft (first 3 seconds only)
 node createv/scripts/createv.mjs "your topic" --out ./out/demo --render --frames 0-90
 ```
 
-Flags: `--out <dir>`, `--render`, `--still`, `--frame <n>`, `--frames <a-b>`, `--seconds <n>` (minimum length, default 60; 4 s shots so 60 s = 15 shots, 90 s = 22), `--anim smooth|twos|threes|auto` (drawing rate for the cast), `--genre <name>`, `--theme <warm|cool|neon|calm|editorial>`, `--palette <key>`, `--backdrop <studio|room|city|transit|rooftop|space|grid|paper>`, `--lang en|hi`, `--tts auto|kitten|sapi`, `--dual-audio`, `--fps 30`, `--width 1080`, `--height 1920`, `--slug <name>`.
+Flags: `--out <dir>`, `--render`, `--still`, `--frame <n>`, `--frames <a-b>`, `--seconds <n>` (minimum length, default 60; 4 s shots so 60 s = 15 shots, 90 s = 22), `--anim smooth|twos|threes|auto` (drawing rate for the cast), `--genre <name>`, `--theme <warm|cool|neon|calm|editorial>`, `--palette <key>`, `--backdrop <studio|room|city|transit|rooftop|space|grid|paper>`, `--style <id>` (visual style preset; alias or Lemo-Opuscar slug also accepted), `--lang en|hi`, `--tts auto|kitten|sapi`, `--dual-audio`, `--fps 30`, `--width 1080`, `--height 1920`, `--slug <name>`.
 
 ## Install
 
@@ -161,9 +179,11 @@ cp -r createv ~/.agents/skills/createv
     │   ├── cast-bible.md
     │   ├── animation-timing.md  # acting beat, smears, impact frames, layers
     │   ├── scene-sheet-template.md
+    │   ├── style-library.md     # the 6 presets + the Lemo-Opuscar map
     │   └── qa-checklist.md
+    ├── styles.mjs            # visual style presets (palettes, backdrops, art direction)
     ├── scripts/
-    │   ├── createv.mjs         # scaffolder: genres, scenes, layers, audio, mux, render
+    │   ├── createv.mjs         # scaffolder: genres, scenes, styles, layers, audio, mux, render
     │   ├── requirements.txt    # same pins, self-contained for an installed skill
     │   ├── kitten_tts.py       # Kitten TTS 2 Pico voiceovers (EN + HI)
     │   ├── install_voice.ps1   # installs kittenml + model (Windows)
@@ -178,7 +198,8 @@ cp -r createv ~/.agents/skills/createv
         ├── tsconfig.json
         ├── remotion.config.ts
         └── src/
-            ├── theme.ts          # 10 palettes + 8 backdrops + layer/timing types
+            ├── theme.ts          # 14 palettes + 8 backdrops + layer/timing types
+            ├── style.ts          # style skins: paper, ink, plate, caption voice
             ├── motion/
             │   ├── timing.ts     # acting beat, smears, impact gates, drawing rate
             │   └── motionContext.tsx  # holds the cast to twos/threes
@@ -187,6 +208,7 @@ cp -r createv ~/.agents/skills/createv
             │   ├── Meera.tsx      # Meera SVG: gestures, blink, lip sync, sweat/sparkles
             │   ├── Backdrop.tsx   # animated scenery for every backdrop kind
             │   ├── Layers.tsx     # haze, atmosphere, foreground, bloom, grade, halation
+            │   ├── StyleLayer.tsx  # style ground + finish passes (paper, ink, plate)
             │   ├── Motion.tsx     # entrances, smear, impact frame, trail, whip pan
             │   ├── Vfx.tsx        # speed lines, aura, sunbeams, sparkles, chibi burst
             │   └── KineticCaption.tsx
