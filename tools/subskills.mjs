@@ -16,7 +16,7 @@
 export const STYLE_SKILLS = {
   anime: {
     title: "Anime",
-    tagline: "The house look: 90s TV-anime cel, clean lineart, two-tone shading, warm rim light.",
+    tagline: "The house look: 90s TV-anime cel, clean lineart, two-tone shading, warm rim light, soft bloom and film grain over the scene backdrop.",
     triggers: ["2D anime", "anime short", "cel anime", "Shinkai lighting", "the default look"],
     captions: "bold Arial, white with mint-cyan (Aryan) / pastel-yellow (Meera) highlights",
     suggestedGenre: "auto (works with every genre)",
@@ -35,9 +35,9 @@ export const STYLE_SKILLS = {
 
   inkwash: {
     title: "Ink wash (sumi-e)",
-    tagline: "Rice paper and ink: soft wet edges, wide empty space, one accent seal.",
+    tagline: "Cream rice paper, wet ink-wash mountain bands, dry-brush strokes, swaying bamboo and a red hanko seal; dark-ink captions printed straight on the paper.",
     triggers: ["ink wash", "sumi-e", "ink painting", "minimal ink", "calm ink look"],
-    captions: "serif, dark indigo ink on the paper (no scrim)",
+    captions: "serif, dark indigo ink printed on the paper (no scrim), teal + burnt-orange speaker highlights",
     suggestedGenre: "quote, story, motivation",
     when: "Calm, reflective or philosophical lines — quotes, lessons, slow-burn stories. Lots of negative space makes every word land.",
     examples: [
@@ -54,9 +54,9 @@ export const STYLE_SKILLS = {
 
   ukiyoe: {
     title: "Ukiyo-e woodblock",
-    tagline: "Edo woodblock print: indigo, vermilion and cream, flat planes, bold outline.",
+    tagline: "Edo woodblock print: washi and woodgrain, indigo bokashi band, vermilion sun disc, kasumi cloud bars, seigaiha wave band, carved border and cartouche.",
     triggers: ["ukiyo-e", "ukiyoe", "woodblock print", "Edo style", "Hokusai look"],
-    captions: "serif, dark indigo ink with vermilion highlights (no scrim)",
+    captions: "serif, dark indigo ink printed on the washi (no scrim) with vermilion highlights",
     suggestedGenre: "story, myth, explainer",
     when: "Heritage, history, tradition and old-wisdom stories; also a striking look for myth-busting and timeless lessons.",
     examples: [
@@ -72,9 +72,9 @@ export const STYLE_SKILLS = {
 
   riso: {
     title: "Risograph print",
-    tagline: "Two-ink riso: fluorescent pink and teal, visible misregistration, paper tooth.",
+    tagline: "Two-ink risograph: fluorescent pink and teal fields, two jittering misregistered halftone plates, crop marks and a four-colour ink bar.",
     triggers: ["risograph", "riso print", "zine look", "punk poster", "duotone print"],
-    captions: "heavy sans, misregistered pink/cyan ink",
+    captions: "heavy sans, dark navy printed on the stock with a misregistered pink/cyan ink offset",
     suggestedGenre: "promo, listicle, comparison",
     when: "Youthful, loud, design-led topics: launches, listicles, hot takes, streetwear and creator-economy content.",
     examples: [
@@ -90,7 +90,7 @@ export const STYLE_SKILLS = {
 
   blueprint: {
     title: "Blueprint / CAD",
-    tagline: "Engineering blueprint: cyan grid, white linework, callout boxes.",
+    tagline: "Engineering blueprint: every shot is a drafting sheet with a cyan glow, drafting grid, wireframe cube, gear callout, dimension lines, title block and sheet index.",
     triggers: ["blueprint", "CAD", "schematic", "engineering drawing", "technical explainer look"],
     captions: "monospace, white on a blue-print scrim",
     suggestedGenre: "explainer, comparison, listicle",
@@ -109,9 +109,9 @@ export const STYLE_SKILLS = {
 
   newsprint: {
     title: "Newsprint / dossier",
-    tagline: "Cheap newsprint and a red stamp: halftone, tight crops, headline serif.",
+    tagline: "Aged newsprint with halftone dots, a fixed masthead and column rules, a red dossier stamp and a folded corner; dark-ink captions over the stock.",
     triggers: ["newsprint", "newspaper", "dossier", "halftone", "tabloid expose look"],
-    captions: "serif, white on a newsprint scrim",
+    captions: "serif, dark ink printed on the newsprint (no scrim), teal + burnt-orange accents",
     suggestedGenre: "myth, story, comparison",
     when: "Exposes, myth-busting and headline journalism: \"the truth about…\", \"why X is a lie\", corrections of common advice.",
     examples: [

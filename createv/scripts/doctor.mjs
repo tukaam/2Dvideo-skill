@@ -71,6 +71,8 @@ const required = [
   "src/index.tsx",
   "src/theme.ts",
   "src/style.ts",
+  "src/cast.ts",
+  "src/castConfig.ts",
   "src/scenes/Scene.tsx",
   "src/components/StyleLayer.tsx",
   "src/components/KineticScene.tsx",
@@ -78,6 +80,10 @@ const required = [
 const missing = required.filter((f) => !fs.existsSync(path.join(TEMPLATE, f)));
 if (!missing.length) ok("template", `${required.length} composition files + cast`);
 else fail("template", `missing: ${missing.join(", ")}`, "reinstall the skill (install.ps1 / install.sh)");
+
+const castScript = path.resolve(__dirname, "cast.mjs");
+if (fs.existsSync(castScript)) ok("cast", "cast.mjs (per-video --cast-aryan / --cast-meera / --cast / --cast-file)");
+else fail("cast", "missing scripts/cast.mjs", "reinstall the skill (install.ps1 / install.sh)");
 
 const styleIds = Object.keys(STYLES);
 const refDocs = ["pipeline.md", "cast-bible.md", "animation-timing.md", "style-library.md", "qa-checklist.md"];
@@ -140,6 +146,7 @@ console.log("");
 if (coreOk) {
   console.log(green("READY") + " — make a video:\n  " + dim('node scripts/createv.mjs "<topic or quote>" --out ./out/demo --style ukiyoe --render'));
   console.log("  " + dim("(--still --frame 45 for one frame · --no-audio to skip the voiceover · --list-styles for the looks)"));
+  console.log("  " + dim('restyle the cast: --cast-meera "pink bob, green cardigan, headphones"  (or --help for the cast flags)'));
   console.log("  " + dim("or load a named preset skill: createv-ukiyoe · createv-inkwash · createv-myth · createv-promo · …"));
   process.exit(0);
 } else {

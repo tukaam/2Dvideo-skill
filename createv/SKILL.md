@@ -1,12 +1,12 @@
 ---
 name: createv
-description: Slash-command style video factory. Use when the user runs `/createv "<topic or quote>"` or asks to turn any idea, quote, story, explainer, myth, listicle, comparison, promo or motivational script into a finished 2D anime-style vertical (9:16) short for YouTube Shorts / Instagram Reels / TikTok, with the recurring locked cast Aryan & Meera, in one of six visual style presets (`--style anime|inkwash|ukiyoe|riso|blueprint|newsprint`, mapped to the Lemo-Opuscar style library). Videos are 60 seconds or longer (15+ four-second shots, 1080x1920, 30fps), every shot is composited through a layered 2D enhancement stack (depth haze, atmosphere, bloom, colour grade, halation, grain) and animated with anime timing (anticipation, overshoot, settle, 1-frame smears, 2-frame impact frames, optional on-twos drawing rate). English subtitles on screen; the voiceover language is English by default and switches when the prompt names a language (e.g. "in Hindi"). Voiceovers are generated with Kitten TTS 2 Pico (KittenML/kitten-tts-2-pico). This skill orchestrates four skill families end-to-end — absolute (dhruvjainin) for phase-gated build + quality, content-skills (vyralcontent) for hooks + script, video-director (win4r) for treatment, timeline and scene-by-scene prompt sheet, and remotion-dev skills for the actual Remotion render. It produces script → layered scene prompt sheet → rendered MP4 and verifies the output by inspecting frames. Ships with 14 named preset skills (`createv-anime`, `createv-inkwash`, `createv-ukiyoe`, `createv-riso`, `createv-blueprint`, `createv-newsprint`, `createv-explainer`, `createv-comparison`, `createv-listicle`, `createv-story`, `createv-myth`, `createv-promo`, `createv-motivation`, `createv-quote`) that each pin one look or one story shape.
-version: 1.6.0
+description: Slash-command style video factory. Use when the user runs `/createv "<topic or quote>"` or asks to turn any idea, quote, story, explainer, myth, listicle, comparison, promo or motivational script into a finished 2D anime-style vertical (9:16) short for YouTube Shorts / Instagram Reels / TikTok, with the recurring hosts Aryan & Meera (restylable per video with --cast-aryan / --cast-meera / --cast / --cast-file, or the house looks by default), in one of six visual style presets (`--style anime|inkwash|ukiyoe|riso|blueprint|newsprint`, mapped to the Lemo-Opuscar style library). Videos are 60 seconds or longer (15+ four-second shots, 1080x1920, 30fps), every shot is composited through a layered 2D enhancement stack (depth haze, atmosphere, bloom, colour grade, halation, grain) and animated with anime timing (anticipation, overshoot, settle, 1-frame smears, 2-frame impact frames, optional on-twos drawing rate). English subtitles on screen; the voiceover language is English by default and switches when the prompt names a language (e.g. "in Hindi"). Voiceovers are generated with Kitten TTS 2 Pico (KittenML/kitten-tts-2-pico). This skill orchestrates four skill families end-to-end — absolute (dhruvjainin) for phase-gated build + quality, content-skills (vyralcontent) for hooks + script, video-director (win4r) for treatment, timeline and scene-by-scene prompt sheet, and remotion-dev skills for the actual Remotion render. It produces script → layered scene prompt sheet → rendered MP4 and verifies the output by inspecting frames. Ships with 14 named preset skills (`createv-anime`, `createv-inkwash`, `createv-ukiyoe`, `createv-riso`, `createv-blueprint`, `createv-newsprint`, `createv-explainer`, `createv-comparison`, `createv-listicle`, `createv-story`, `createv-myth`, `createv-promo`, `createv-motivation`, `createv-quote`) that each pin one look or one story shape.
+version: 1.7.0
 ---
 
 # /createv — Topic → 2D Anime Short (English subtitles · language-aware voiceover)
 
-You are the **video factory**. A single quoted line is enough input. Everything else — genre shape, hook, script, 15+ shot storyboard (60 s minimum), locked characters, anime timing, layered 2D enhancement stack, VFX, captions, render, QA — is supplied by this skill and the four skill families it composes.
+You are the **video factory**. A single quoted line is enough input. Everything else — genre shape, hook, script, 15+ shot storyboard (60 s minimum), the cast look, anime timing, layered 2D enhancement stack, VFX, captions, render, QA — is supplied by this skill and the four skill families it composes.
 
 **Input signature**
 
@@ -23,7 +23,11 @@ Examples:
 
 The skill is **not tied to one script shape**. It auto-detects a story genre from the prompt (or takes `--genre`) and fills that genre's 10-beat structure: `explainer`, `comparison`, `listicle`, `story`, `myth`, `promo`, `motivation`, `quote`.
 
-It is also **not tied to one look**. `--style` picks the treatment — paper, ink, palette family, backdrops, caption voice — from six presets: `anime` (default), `inkwash`, `ukiyoe`, `riso`, `blueprint`, `newsprint`. They channel styles from the installed **Lemo-Opuscar** style library (~100 film styles); see `references/style-library.md` for the map, the library path and how to add a preset for a look we do not ship. The cast bible below never changes with the style: Aryan and Meera stay recognizable in every treatment. For a one-word entry point, load the matching **named skill** from the quick-start table (`createv-ukiyoe`, `createv-myth`, …) — it pins the look or story shape and routes back into this pipeline.
+It is also **not tied to one look**. `--style` picks the treatment — stock, ink, plate, frame furniture, palette family, backdrops, caption voice — from six presets: `anime` (default), `inkwash`, `ukiyoe`, `riso`, `blueprint`, `newsprint`. They channel styles from the installed **Lemo-Opuscar** style library (~100 film styles); see `references/style-library.md` for the map, the library path and how to add a preset for a look we do not ship. A style prints the world, not the cast: the cast keeps its own colours in every treatment.
+
+It is also **not tied to one cast design**. Aryan and Meera are recurring roles, restylable per video: `--cast-aryan "silver messy hair, square glasses, red hoodie, blue jeans, no cup"`, `--cast-meera "pink bob, green cardigan, headphones, holding a book"`, `--cast "Aryan: …; Meera: …"` or `--cast-file ./my-cast.json`. With no cast flags the house looks below are used. The resolved look is written to `content/cast.json` + `src/castConfig.ts` and printed in `L2 CAST`; schema and vocabulary are in `references/cast-bible.md`.
+
+For a one-word entry point, load the matching **named skill** from the quick-start table (`createv-ukiyoe`, `createv-myth`, …) — it pins the look or story shape and routes back into this pipeline.
 
 If no topic is given, ask exactly one question: *"What topic or quote should the Short be about?"* Then proceed.
 
@@ -69,6 +73,7 @@ It writes `./out/<slug>/` (content + Remotion project), builds the voiceover and
 | Want | Add |
 |---|---|
 | a different look | `--style anime\|inkwash\|ukiyoe\|riso\|blueprint\|newsprint` — aliases work (`sumi-e`, `woodblock`, `risograph`, `cad`, `newspaper`) |
+| a restyled cast | `--cast-aryan "<description>"` / `--cast-meera "<description>"` / `--cast "Aryan: …; Meera: …"` / `--cast-file <json>` |
 | a different story shape | `--genre explainer\|comparison\|listicle\|story\|myth\|promo\|motivation\|quote` |
 | Hindi voiceover (subtitles stay English) | `--lang hi`, or write "in Hindi" in the topic |
 | a longer cut | `--seconds 90` (23 shots, 92 s) |
@@ -78,7 +83,7 @@ It writes `./out/<slug>/` (content + Remotion project), builds the voiceover and
 | a draft without voiceover / without npm install | `--no-audio` / `--no-install` |
 | a custom output folder | `--out ./out/my-cut` |
 
-**4. Verify by looking.** Open the rendered file's frames — hook (~1 s), an impact hit, the loop seam — plus `references/qa-checklist.md`: 60 s or longer, 1080×1920, 30 fps, English subtitles in every shot, locked cast, motion in every shot, non-silent audio with the right language tag. Rendering is not delivery; opened frames are.
+**4. Verify by looking.** Open the rendered file's frames — hook (~1 s), an impact hit, the loop seam — plus `references/qa-checklist.md`: 60 s or longer, 1080×1920, 30 fps, English subtitles in every shot, cast matches the requested look, motion in every shot, non-silent audio with the right language tag. Rendering is not delivery; opened frames are.
 
 **5. Report honestly.** Say what you measured and what you did not check. Never call a render verified without opening it.
 
@@ -87,6 +92,7 @@ It writes `./out/<slug>/` (content + Remotion project), builds the voiceover and
 | Symptom | Cause | Fix |
 |---|---|---|
 | `Unknown --style "…"` | not a preset id, slug or alias | use one of the six ids above; `--list-styles` prints them |
+| cast description "did not change anything" | the words were not in the parser vocabulary | use the words listed in `references/cast-bible.md`, or write the fields directly in `content/cast.json` (or `--cast-file`) and re-run |
 | `Cannot find module 'remotion'` / `npx` error | no `node_modules` above the output folder | run `npm install` in the project folder; if esbuild is blocked, `node node_modules/esbuild/install.js` |
 | audio missing / "silent" | no Python, no `kittenml`, no SAPI voice | run `node scripts/doctor.mjs`; run `scripts/install_voice.ps1` / `install_voice.sh`; the video still renders with a fallback track |
 | `ffmpeg` / `ffprobe` not found | not on PATH | install ffmpeg — doctor prints the command for your OS |
@@ -120,24 +126,35 @@ Load them with the `skill` tool as you reach each phase. The `video-director` an
 
 ---
 
-## Locked cast & voice bible (paste verbatim into prompts)
+## Cast & voice guide (default looks — restyle per video)
+
+The defaults (used when no cast flag is passed):
 
 ```
 CHARACTER A — "ARYAN" (calm strategist, main actor, boy)
-Visual: young Indian anime guy (22), messy jet-black hair with soft brown
-highlights, thin round silver glasses, oversized sage-green utility jacket
-over a black crew-neck tee, warm white ceramic chai cup. Calm smirk.
+Visual: 22-year-old anime guy, fair skin, messy jet-black hair with soft brown
+highlights, thin round silver glasses, sage-green oversized utility jacket over
+a jet-black top, holding a warm white ceramic chai cup. Calm smirk.
 Voice: smooth, witty, slightly sarcastic baritone — calm "cheat-code mentor".
 
 CHARACTER B — "MEERA" (chaotic overthinker / "hard way" victim, girl)
-Visual: young Indian anime girl (21), shoulder-length dark wavy hair with a
-pastel yellow hairclip, expressive dark brown eyes, cozy oversized
-cream-and-lavender cardigan over a white top, holding a notebook or laptop.
+Visual: 21-year-old anime girl, fair skin, shoulder-length wavy dark-brown hair,
+no glasses, cream-and-lavender oversized open cardigan over a white top,
+pastel-yellow hairclip, empty-handed.
 Expressions: dramatic panic faces, sweat-drops, sparkle "aha!" eyes.
 Voice: energetic, expressive, fast-talking mezzo-soprano.
 ```
 
-Caption colour code: **MEERA** = white + warm pastel-yellow/coral highlights · **ARYAN** = white + mint-cyan highlights.
+They are **not locked**. Each video can restyle either host from a description:
+`--cast-aryan "silver messy hair, square glasses, red hoodie, blue jeans, no cup"`,
+`--cast-meera "pink bob, green cardigan, headphones, holding a book"`,
+`--cast "Aryan: …; Meera: …"`, or `--cast-file cast.json` for any field
+(`references/cast-bible.md` lists the vocabulary and the JSON schema). The
+resolved look lands in `content/cast.json` + `src/castConfig.ts`, and the same
+descriptor is printed in `L2 CAST` and the sheet headers. Re-running a project
+without cast flags keeps `content/cast.json`.
+
+Caption colour code (never changes): **MEERA** = white + warm pastel-yellow/coral highlights · **ARYAN** = white + mint-cyan highlights.
 
 ### Universal character, motion & world engine (applies to every genre)
 
@@ -147,31 +164,33 @@ Runtime anchors — the cast is code, not a per-video prompt:
 |---|---|
 | Aryan (host) | `template/assets/HeroCharacter.tsx` → `components/ChaiActor.tsx` |
 | Meera | `template/assets/Meera.tsx` → `components/Meera.tsx` |
+| Cast schema + generated look | `src/cast.ts`, `src/castConfig.ts` (generator: `scripts/cast.mjs`) |
 | Palettes / backdrop + motion types | `src/theme.ts` |
-| Scenery | `src/components/Backdrop.tsx` |
+| Scenery | `src/components/Backdrop.tsx` (style-aware) |
 | 2D VFX library | `src/components/Vfx.tsx` |
 | Enhancement layer stack (haze / atmosphere / bloom / grade / halation) | `src/components/Layers.tsx` |
-| Anime timing primitives + entrances, smears, impact frames, whip pans | `src/motion/timing.ts`, `src/components/Motion.tsx` |
-| Shot performance (arm swing, hop, look-at) + camera punch/shake | `src/motion/performance.ts` |
+| Anime timing primitives + entrances, smears, impact frames, whip in/out | `src/motion/timing.ts`, `src/components/Motion.tsx` |
+| Shot performance (arm swing, hop, look-at, second beat) + camera punch/shake/cut-in | `src/motion/performance.ts`, `src/scenes/Scene.tsx` |
 | Beat furniture (chevrons, cog, coins, MYTH stamp, arrows) | `src/components/BeatGraphics.tsx` |
 | Drawing-rate context (on twos / threes) | `src/motion/motionContext.tsx` |
 | Style presets — generator half (palettes, sheet lines, grade) | `styles.mjs` |
-| Style presets — renderer half (paper / ink skin, caption voice) | `src/style.ts`, `src/components/StyleLayer.tsx` |
+| Style presets — renderer half (ground / finish / frame motifs, caption voice) | `src/style.ts`, `src/components/StyleLayer.tsx` |
 
 Every composition imports the host from `assets/HeroCharacter.tsx`. Non-negotiable motion rules:
 
 - **No static poses.** Every scene uses breathing, weight shift and body sway plus at least one of: walk-in/out, head turn, lean-in, hand gesture, comedic bounce.
-- **Lip / jaw movement** on the speaker's line (`speaking` prop), blinking on both characters (offset so they never sync), glasses glint on Aryan.
-- **Secondary physics.** Hair strands, cardigan/jacket hems and sleeves sway; chai steam curls; anime sweat-drops fly (panic) and sparkles twinkle (success).
+- **Lip / jaw movement** on the speaker's line (`speaking` prop), blinking on both characters (offset so they never sync), glasses glint when the look has glasses.
+- **Secondary physics.** Hair strands, cardigan/jacket hems and sleeves sway; chai/coffee steam curls; anime sweat-drops fly (panic) and sparkles twinkle (success).
 - **2D anime VFX by mood.** Speed lines for hooks/countdowns, dark comedic aura for panic, sunbeams for cozy beats, chibi burst + sparkles for wins.
-- **Dynamic world.** Every scene carries its own `palette`, `backdrop`, `cameraMove`, `focus`, `gestureA/M` and expressions, so the environment, lighting and colour shift with the script while the two character designs stay recognizable.
+- **Dynamic world.** Every scene carries its own `palette`, `backdrop`, `cameraMove`, `focus`, `gestureA/M` and expressions, so the environment, lighting and colour shift with the script while the one cast design chosen for the video stays recognizable.
 - **Every shot performs, it does not pose.** The arm swings from rest into the gesture with anticipation and overshoot, the body hops and squashes on the hit, the head turns to whoever is being addressed, and shots longer than ~3.3 s get a second smaller beat (`src/motion/performance.ts`).
+- **The camera acts too.** Every cut opens on a 5–6 frame whip-in and leaves on a whip-out; the camera punches in (+4.5%) with a 6-frame shake on the hit; shots longer than ~3 s get a mid-shot cut-in (+8.5% scale, sideways kick, 1-frame smear); a `LightSweep` crosses the frame once per shot; shot sizes alternate between close roles (`hook`, `win`, `pause`, `truth`, `count`, `loop`) and wide roles (`scale`, `ask`, `cost`); a low handheld drift keeps every move off-axis.
 - **Anime timing, not CSS transitions.** Every shot gets one acting beat — anticipation → action → overshoot → settle — with a 1-frame smear on the fastest part of the move and, on impact beats only, a 1–2 frame impact frame (invert + focus lines). See `references/animation-timing.md`. Never hold a smear or an impact frame longer than 2 frames.
-- **Limited animation is a tool, not a bug.** `--anim twos|threes` holds the cast to 12/10 drawings a second while the camera and captions keep moving at 30 fps. `auto` picks per genre.
-- **Layer stack, always.** backdrop → style ground (paper / ink / grid) → haze → decor/VFX → cast → foreground bokeh → atmosphere → style finish (plate drift, ink bleed) → bloom → grade → vignette → halation → grain → captions. Every beat gets its own values.
-- **One style per video, and the style prints the world, not the cast.** `StyleLayer`'s ground pass sits under the cast, its finish pass only adds plate drift and ink bleed; Aryan's sage jacket and Meera's lavender cardigan must survive every preset. Captions follow the stock: dark ink on rice paper / washi / riso, white type with an ink-tinted scrim on blue print and newsprint.
+- **Limited animation is a tool, not a bug.** `--anim twos|threes` holds the cast to 15/10 drawings a second while the camera and captions keep moving at 30 fps. `auto` picks per genre.
+- **Layer stack, always.** backdrop → style ground (paper / ink / plate / halftone) → haze → decor/VFX → cast → foreground bokeh → atmosphere → style finish (plate drift, ink bleed) → bloom → grade → vignette → halation → grain → captions → style frame (border, cartouche, crop marks, masthead, title block). Every beat gets its own values.
+- **One style per video, and the style prints the world, not the cast.** `StyleLayer`'s ground pass (paper, ink wash, clouds, dots, grid) sits under the cast, its finish pass adds plate drift, light overprint and ink edge, and its frame pass draws the fixed sheet furniture outside the camera. The cast's own colours — whatever look this video chose — survive every preset. Captions follow the stock: dark ink with no scrim on rice paper / washi / riso / newsprint, white type with an ink-tinted scrim on blueprint. In `blueprint` every backdrop is a `BlueprintSheet`.
 - **Some beats drop the cast — on purpose.** A countdown, a bar chart or a "MYTH" stamp lands harder as pure motion design than as two people talking about it, so `focus: "none"` beats are composed by `src/components/KineticScene.tsx` (slamming headline, building graphic, expanding rings, chapter bar). They are accents, not the format: the cast still hosts the video. `--all-cast` keeps Aryan and Meera in every shot.
-- **Verify by looking.** After a render, extract frames (including the impact frame and the first frame of a whip-in) and inspect them before calling the video done.
+- **Verify by looking.** After a render, extract frames (including the impact frame, the first frame of a whip-in, a cut-in frame and the loop seam) and inspect them before calling the video done.
 - **No watermark, no brand tag.** The video carries only the subtitles and the story — never a channel bug, a corner logo or "English subtitles" text.
 
 Scene sheet must print each scene's `palette`, `backdrop`, gesture pair and camera move (the generator already writes these into `content/scene-sheet.md`).
@@ -183,7 +202,8 @@ Scene sheet must print each scene's `palette`, `backdrop`, gesture pair and came
 ### Phase 0 — Intake & spec (absolute gate)
 1. Parse the quoted input: pick the **genre** (`--genre` wins, otherwise auto-detect), then extract the hook subject and the contrast/lesson the video lands on. For a pure quote, keep the quote as the hook and explain its bite.
 2. Pick the **style** (`--style`, otherwise `anime`). If the user invoked a named preset (`/createv-ukiyoe`, `/createv-myth`, …) its pinned flags are already decided — do not second-guess them. If the prompt names a look ("ukiyo-e", "riso", "blueprint", "newspaper", "ink wash") or a Lemo-Opuscar style, map it with `references/style-library.md`; if the look is not one of the six presets, say so once, offer the nearest preset, and only add a new preset if the user wants it.
-3. Apply the **absolute** discipline: write a 5-line spec (`spec.md`) — one-sentence promise, target platform, duration (**60 s minimum**, 60–90 s typical), languages (voiceover EN by default, subtitles always EN), success criteria (renders, loops, captions legible, character motion visible, palettes/backgrounds change, audio present). Do not start building until the spec exists.
+3. Pick the **cast look** if the user described one ("make the guy wear a red hoodie", "pink hair, headphones, holding a book"): pass it with `--cast-aryan` / `--cast-meera` / `--cast` (or write `content/cast.json`). Words the parser does not know go into the JSON fields. No description → house Aryan / Meera. See `references/cast-bible.md`.
+4. Apply the **absolute** discipline: write a 5-line spec (`spec.md`) — one-sentence promise, target platform, duration (**60 s minimum**, 60–90 s typical), languages (voiceover EN by default, subtitles always EN), style + cast look, success criteria (renders, loops, captions legible, character motion visible, cast matches the requested look, palettes/backgrounds change, audio present). Do not start building until the spec exists.
 
 ### Phase 1 — Hooks & script (content-skills gate)
 Use **viral-short-form** + **viral-hooks** to produce:
@@ -204,7 +224,7 @@ Use **video-director** to convert the script into:
   3. Camera & motion direction (`push`/`pull`/`pan`/`handheld`/`static` + gestures)
   4. Palette + backdrop for this beat (must change scene to scene)
   5. **Timing** — drawing rate, hit point, impact frame, whip-in
-  6. Master 2D prompt (Subject + locked character + action + background + lighting/palette + the style's art direction + `9:16 vertical`)
+  6. Master 2D prompt (Subject + the video's cast descriptor + action + background + lighting/palette + the style's art direction + `9:16 vertical`)
   7. The **enhancement layer stack** (`L1 SUBJECT` … `L11 STYLE`, `L12 NEGATIVE`) the prompt was built from
   8. Negative-prompt guardrails
 - Ensure Scene 01 framing is mirrored by the final scene for a seamless loop.
@@ -214,7 +234,7 @@ Persist to `content/scene-sheet.md` and `content/timeline.json`.
 Use **remotion-best-practices**, **remotion-create**, **remotion-markup**, **remotion-captions**:
 - 1080×1920 (9:16), 30 fps, total frames = Σ(seconds × 30) ≥ 1800 (60 s).
 - Modular `<Sequence>` / scene architecture; one component per micro-scene driven by exact frame counts.
-- Recurring locked **Aryan** (`assets/HeroCharacter.tsx`) and **Meera** (`assets/Meera.tsx`) components with expression + motion props (`gesture`, `speaking`, `enter`) — never redraw the cast per scene.
+- Recurring **Aryan** (`assets/HeroCharacter.tsx`) and **Meera** (`assets/Meera.tsx`) components with expression + motion props (`gesture`, `speaking`, `enter`), reading the video's look from `src/castConfig.ts` — never redraw the cast per scene.
 - Kinetic **English** captions (word-by-word, colour-coded per speaker) in the safe center-lower zone.
 - Anime VFX from `components/Vfx.tsx` + palette/backdrop per scene from `theme.ts`.
 - Enhancement layer stack from `components/Layers.tsx`, timing primitives from `motion/timing.ts`, smears/impact frames/whips from `components/Motion.tsx`.
@@ -250,7 +270,7 @@ The scaffold exists in `template/`. **Fastest path: run the scaffolder**:
 node scripts/createv.mjs "<TOPIC>" --out ./out/<slug> --render
 ```
 
-Flags: `--out <dir>` (default `./out/<slug>`), `--style anime|inkwash|ukiyoe|riso|blueprint|newsprint` (visual style preset; Lemo-Opuscar slug or alias also accepted), `--render` (render MP4), `--still` + `--frame <n>` (render one PNG), `--frames <a-b>` (limit the render for a quick draft), `--seconds 60` (minimum length in seconds; 4 s shots, so 60 s = 15 shots and 90 s = 23 shots / 92 s), `--anim smooth|twos|threes|auto` (drawing rate for the cast; default `smooth` = on ones, `auto` picks per genre), `--genre explainer|comparison|listicle|story|myth|promo|motivation|quote` (auto-detected when omitted), `--theme warm|cool|neon|calm|editorial` (palette family), `--palette <key>` (force one palette), `--backdrop studio|room|city|transit|rooftop|space|grid|paper` (force one backdrop), `--lang en|hi` (voiceover language; auto-detected from the prompt when omitted), `--tts auto|kitten|sapi` (voice engine), `--dual-audio` (also emit `video_dual_audio.mkv` with both EN + HI tracks), `--all-cast` (no graphic-only beats), `--no-audio` (skip the voiceover build), `--no-install` (never run `npm install`), `--fps 30`, `--width 1080`, `--height 1920`, `--slug <name>`, `--list-styles` (print the presets and exit), `--help`. Without `--render`/`--still` it only writes the project + content files. Quick self-check for the generator: `node scripts/selftest.mjs`.
+Flags: `--out <dir>` (default `./out/<slug>`), `--style anime|inkwash|ukiyoe|riso|blueprint|newsprint` (visual style preset; Lemo-Opuscar slug or alias also accepted), `--cast-aryan "<text|json>"` / `--cast-meera "<text|json>"` (restyle one host), `--cast "Aryan: ...; Meera: ..."` (restyle both), `--cast-file <path>` (JSON overrides), `--render` (render MP4), `--still` + `--frame <n>` (render one PNG), `--frames <a-b>` (limit the render for a quick draft), `--seconds 60` (minimum length in seconds; 4 s shots, so 60 s = 15 shots and 90 s = 23 shots / 92 s), `--anim smooth|twos|threes|auto` (drawing rate for the cast; default `smooth` = on ones, `auto` picks per genre), `--genre explainer|comparison|listicle|story|myth|promo|motivation|quote` (auto-detected when omitted), `--theme warm|cool|neon|calm|editorial` (palette family), `--palette <key>` (force one palette), `--backdrop studio|room|city|transit|rooftop|space|grid|paper` (force one backdrop), `--lang en|hi` (voiceover language; auto-detected from the prompt when omitted), `--tts auto|kitten|sapi` (voice engine), `--dual-audio` (also emit `video_dual_audio.mkv` with both EN + HI tracks), `--all-cast` (no graphic-only beats), `--no-audio` (skip the voiceover build), `--no-install` (never run `npm install`), `--fps 30`, `--width 1080`, `--height 1920`, `--slug <name>`, `--list-styles` (print the presets and exit), `--help`. Without `--render`/`--still` it only writes the project + content files. Quick self-check for the generator: `node scripts/selftest.mjs`.
 
 If you hand-author instead, copy `template/` to `out/<slug>/`, overwrite `src/scenesConfig.ts` with captions from Phase 1/2, then:
 
@@ -264,7 +284,8 @@ npx remotion render src/index.tsx MyComposition out/video.mp4
 Run the QA checklist (see `references/qa-checklist.md`):
 - [ ] MP4 exists, 1080×1920, 30 fps, **60 s or longer**, and matches the frame count in `src/scenesConfig.ts`.
 - [ ] **Subtitles are English** in every scene (Hindi audio never hides the English line).
-- [ ] Aryan & Meera match the locked design in every scene they appear.
+- [ ] Aryan & Meera match the look chosen for this video (house look or `--cast-*`) in every scene they appear; `L2 CAST` names the same look.
+- [ ] The style's fixed frame furniture (masthead, border, cartouche, crop marks, title block) stays visible through the camera push and whip.
 - [ ] First 3 seconds are a scroll-stopping hook; last frames loop to frame 0.
 - [ ] No black/blank frames, no overflowing text, captions inside safe area.
 - [ ] **Timing:** every shot has an acting beat; any smear or impact frame lasts 1–2 frames; no dead-still hold; the layer stack (haze / atmosphere / bloom / grade) is present on every beat.
@@ -304,4 +325,4 @@ Output a folder containing: `video.mp4`, `script.md`, `scene-sheet.md`, `timelin
 - Never let a smear or an impact frame run longer than 2 frames; never let a character hold a dead-still pose.
 - Python deps live in `requirements.txt` (repo root and `scripts/requirements.txt`): `pip install -r requirements.txt` then `pip install --no-deps "kittenml==0.9.9"`.
 
-See `references/` for the full pipeline, cast bible, scene-sheet template, animation timing, style library and QA checklist.
+See `references/` for the full pipeline, cast guide (`cast-bible.md`), scene-sheet template, animation timing, style library and QA checklist.

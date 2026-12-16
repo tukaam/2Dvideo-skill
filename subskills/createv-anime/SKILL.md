@@ -1,14 +1,14 @@
 ---
 name: createv-anime
-description: "Anime look preset for the createv video factory. Use when the user asks for 2D anime, anime short, cel anime, Shinkai lighting or runs `/createv-anime \"<topic>\"`. Thin preset: load the `createv` skill and run its scaffolder with `--style anime` to get a 60 s+ vertical 9:16 Short (1080x1920, 30 fps) with the locked Aryan & Meera cast, English subtitles and a language-aware Kitten TTS voiceover."
+description: "Anime look preset for the createv video factory. Use when the user asks for 2D anime, anime short, cel anime, Shinkai lighting or runs `/createv-anime \"<topic>\"`. Thin preset: load the `createv` skill and run its scaffolder with `--style anime` to get a 60 s+ vertical 9:16 Short (1080x1920, 30 fps) with the recurring Aryan & Meera cast (house look or restyled via --cast flags), English subtitles and a language-aware Kitten TTS voiceover."
 version: 1.0.0
 ---
 
 # /createv-anime — Anime short
 
-> **Named preset of `/createv`.** It does not change the pipeline — it pins the look and hands you the exact command. The cast, 60 s minimum, layered 2D animation, audio and QA gate come from the main `createv` skill.
+> **Named preset of `/createv`.** It does not change the pipeline — it pins the look and hands you the exact command. The cast (house look or restyled with `--cast-*`), 60 s minimum, layered 2D animation, audio and QA gate come from the main `createv` skill.
 
-**The look:** The house look: 90s TV-anime cel, clean lineart, two-tone shading, warm rim light.
+**The look:** The house look: 90s TV-anime cel, clean lineart, two-tone shading, warm rim light, soft bloom and film grain over the scene backdrop.
 
 ## When to use it
 - The user asks for one of these looks — **2D anime** · **anime short** · **cel anime** · **Shinkai lighting** · **the default look** — or runs `/createv-anime "<topic>"`.
@@ -21,7 +21,7 @@ version: 1.0.0
    node "$HOME/.agents/skills/createv/scripts/createv.mjs" "<TOPIC>" --style anime --render
    ```
    Not installed at `~/.agents/skills/createv`? From a repo checkout run `node ../../createv/scripts/createv.mjs "<TOPIC>" --style anime --render` (paths relative to this skill's folder). Output lands in `./out/<slug>/video.mp4`; pass `--out ./out/my-cut` to choose the folder.
-3. **Verify by looking** — apply `createv/references/qa-checklist.md` (format, English subtitles in every shot, locked cast, motion in every shot, non-silent audio in the right language tag, loop seam) and open the extracted frames before reporting done.
+3. **Verify by looking** — apply `createv/references/qa-checklist.md` (format, English subtitles in every shot, cast matches the requested look, style treatment visible, motion in every shot, non-silent audio in the right language tag, loop seam) and open the extracted frames before reporting done.
 
 **Look proof before the full render:** swap `--render` for `--still --frame 45` (one PNG at `out/<slug>/out/still.png`) or use `--render --frames 0-90` for the first 3 seconds.
 
@@ -50,6 +50,7 @@ node "$HOME/.agents/skills/createv/scripts/createv.mjs" "100 people driving solo
 - `--genre explainer|comparison|listicle|story|myth|promo|motivation|quote` — pick the story shape.
 - `--style anime` is already applied — add `--palette <key>` / `--backdrop <key>` only when you deliberately want to force one (the lists above are the preset's family).
 - `--seconds 90` — longer cut; `--anim smooth|twos|threes|auto` — cast drawing rate; `--all-cast` — keep Aryan & Meera in every shot.
+- `--cast-aryan "<text>"` / `--cast-meera "<text>"` / `--cast "Aryan: ...; Meera: ..."` / `--cast-file <json>` — restyle the cast for this video (default: house looks).
 - `--lang hi` (or "in Hindi" in the topic) — Hindi voiceover, subtitles stay English; `--dual-audio` adds a second track.
 - `--no-audio` / `--no-install` / `--still` — fast drafts and CI checks.
 - Add `--anim twos` (or `--anim auto`) for a hand-drawn TV broadcast feel; leave the default `smooth` for crisp kinetic motion.
@@ -57,7 +58,7 @@ node "$HOME/.agents/skills/createv/scripts/createv.mjs" "100 people driving solo
 - Best pairings: any `--genre`.
 
 ## Do not change
-- **Cast lock** — Aryan (sage-green utility jacket, round silver glasses, chai cup) and Meera (cream-lavender cardigan, pastel-yellow hairclip) come from `createv/template/assets/HeroCharacter.tsx` and `Meera.tsx`. Never redraw them; the style prints the world, not the cast.
+- **Cast** — Aryan and Meera come from `createv/template/assets/HeroCharacter.tsx` and `Meera.tsx` and read the look from `src/castConfig.ts` (house look by default; restyle per video with `--cast-aryan` / `--cast-meera` / `--cast` / `--cast-file`, see `createv/references/cast-bible.md`). Never redraw them; the style prints the world, not the cast.
 - **Format** — 1080x1920 (9:16), 30 fps, 60 s minimum (1800+ frames).
 - **English subtitles** in every shot, whatever the voiceover language.
 - **No watermark, logo or brand tag.**

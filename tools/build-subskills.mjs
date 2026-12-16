@@ -54,7 +54,7 @@ function frontmatter(name, description) {
 }
 
 function castLockLine() {
-  return "**Cast lock** — Aryan (sage-green utility jacket, round silver glasses, chai cup) and Meera (cream-lavender cardigan, pastel-yellow hairclip) come from `createv/template/assets/HeroCharacter.tsx` and `Meera.tsx`. Never redraw them; the style prints the world, not the cast.";
+  return "**Cast** — Aryan and Meera come from `createv/template/assets/HeroCharacter.tsx` and `Meera.tsx` and read the look from `src/castConfig.ts` (house look by default; restyle per video with `--cast-aryan` / `--cast-meera` / `--cast` / `--cast-file`, see `createv/references/cast-bible.md`). Never redraw them; the style prints the world, not the cast.";
 }
 
 // ---------------------------------------------------------------- style skills
@@ -66,7 +66,7 @@ function styleSkill(id, cfg) {
     `${cfg.title} look preset for the createv video factory. Use when the user asks for ` +
     `${cfg.triggers.slice(0, 4).join(", ")} or runs \`/${name} "<topic>"\`. ` +
     `Thin preset: load the \`createv\` skill and run its scaffolder with \`--style ${id}\` to get a 60 s+ ` +
-    `vertical 9:16 Short (1080x1920, 30 fps) with the locked Aryan & Meera cast, English subtitles and a language-aware Kitten TTS voiceover.`;
+    `vertical 9:16 Short (1080x1920, 30 fps) with the recurring Aryan & Meera cast (house look or restyled via --cast flags), English subtitles and a language-aware Kitten TTS voiceover.`;
   const ex = cfg.examples
     .map((t) => `${CLI} "${t}" --style ${id} --out ./out/${slugify(t)} --render`)
     .join("\n");
@@ -74,7 +74,7 @@ function styleSkill(id, cfg) {
   return `${frontmatter(name, desc)}
 # /${name} — ${cfg.title} short
 
-> **Named preset of \`/createv\`.** It does not change the pipeline — it pins the look and hands you the exact command. The cast, 60 s minimum, layered 2D animation, audio and QA gate come from the main \`createv\` skill.
+> **Named preset of \`/createv\`.** It does not change the pipeline — it pins the look and hands you the exact command. The cast (house look or restyled with \`--cast-*\`), 60 s minimum, layered 2D animation, audio and QA gate come from the main \`createv\` skill.
 
 **The look:** ${cfg.tagline}
 
@@ -89,7 +89,7 @@ function styleSkill(id, cfg) {
    ${CLI} "<TOPIC>" --style ${id} --render
    \`\`\`
    Not installed at \`~/.agents/skills/createv\`? From a repo checkout run \`${REL_CLI} "<TOPIC>" --style ${id} --render\` (paths relative to this skill's folder). Output lands in \`./out/<slug>/video.mp4\`; pass \`--out ./out/my-cut\` to choose the folder.
-3. **Verify by looking** — apply \`createv/references/qa-checklist.md\` (format, English subtitles in every shot, locked cast, motion in every shot, non-silent audio in the right language tag, loop seam) and open the extracted frames before reporting done.
+3. **Verify by looking** — apply \`createv/references/qa-checklist.md\` (format, English subtitles in every shot, cast matches the requested look, style treatment visible, motion in every shot, non-silent audio in the right language tag, loop seam) and open the extracted frames before reporting done.
 
 **Look proof before the full render:** swap \`--render\` for \`--still --frame 45\` (one PNG at \`out/<slug>/out/still.png\`) or use \`--render --frames 0-90\` for the first 3 seconds.
 
@@ -116,6 +116,7 @@ ${ex}
 - \`--genre ${Object.keys(GENRE_SKILLS).join("|")}\` — pick the story shape.
 - \`--style ${id}\` is already applied — add \`--palette <key>\` / \`--backdrop <key>\` only when you deliberately want to force one (the lists above are the preset's family).
 - \`--seconds 90\` — longer cut; \`--anim smooth|twos|threes|auto\` — cast drawing rate; \`--all-cast\` — keep Aryan & Meera in every shot.
+- \`--cast-aryan "<text>"\` / \`--cast-meera "<text>"\` / \`--cast "Aryan: ...; Meera: ..."\` / \`--cast-file <json>\` — restyle the cast for this video (default: house looks).
 - \`--lang hi\` (or "in Hindi" in the topic) — Hindi voiceover, subtitles stay English; \`--dual-audio\` adds a second track.
 - \`--no-audio\` / \`--no-install\` / \`--still\` — fast drafts and CI checks.
 ${cfg.tips.map((t) => `- ${t}`).join("\n")}
@@ -138,7 +139,7 @@ function genreSkill(id, cfg) {
     `${cfg.title} preset for the createv video factory. Use when the user wants ` +
     `${cfg.triggers.slice(0, 4).join(", ")} or runs \`/${name} "<topic>"\`. ` +
     `Thin preset: load the \`createv\` skill and run its scaffolder with \`--genre ${id}\` ` +
-    `(suggested look: ${cfg.suggestedStyle}) to get a 60 s+ vertical 9:16 Short (1080x1920, 30 fps) with the locked Aryan & Meera cast, English subtitles and a language-aware Kitten TTS voiceover.`;
+    `(suggested look: ${cfg.suggestedStyle}) to get a 60 s+ vertical 9:16 Short (1080x1920, 30 fps) with the recurring Aryan & Meera cast (house look or restyled via --cast flags), English subtitles and a language-aware Kitten TTS voiceover.`;
   const ex = cfg.examples
     .map((t) => `${CLI} "${t}" --genre ${id} --out ./out/${slugify(t)} --render`)
     .join("\n");
@@ -146,7 +147,7 @@ function genreSkill(id, cfg) {
   return `${frontmatter(name, desc)}
 # /${name} — ${cfg.title} short
 
-> **Named preset of \`/createv\`.** It does not change the pipeline — it pins the story shape and hands you the exact command. The cast, 60 s minimum, layered 2D animation, audio and QA gate come from the main \`createv\` skill.
+> **Named preset of \`/createv\`.** It does not change the pipeline — it pins the story shape and hands you the exact command. The cast (house look or restyled with \`--cast-*\`), 60 s minimum, layered 2D animation, audio and QA gate come from the main \`createv\` skill.
 
 **The shape:** ${cfg.tagline}
 
@@ -161,7 +162,7 @@ function genreSkill(id, cfg) {
    ${CLI} "<TOPIC>" --genre ${id} --render
    \`\`\`
    Not installed at \`~/.agents/skills/createv\`? From a repo checkout run \`${REL_CLI} "<TOPIC>" --genre ${id} --render\` (paths relative to this skill's folder). Output lands in \`./out/<slug>/video.mp4\`; pass \`--out ./out/my-cut\` to choose the folder.
-3. **Verify by looking** — apply \`createv/references/qa-checklist.md\` (format, English subtitles in every shot, locked cast, motion in every shot, non-silent audio in the right language tag, loop seam) and open the extracted frames before reporting done.
+3. **Verify by looking** — apply \`createv/references/qa-checklist.md\` (format, English subtitles in every shot, cast matches the requested look, style treatment visible, motion in every shot, non-silent audio in the right language tag, loop seam) and open the extracted frames before reporting done.
 
 **Look proof before the full render:** swap \`--render\` for \`--still --frame 45\` (one PNG at \`out/<slug>/out/still.png\`) or use \`--render --frames 0-90\` for the first 3 seconds.
 
@@ -186,6 +187,7 @@ ${ex}
 - \`--style anime|inkwash|ukiyoe|riso|blueprint|newsprint\` — pick the look (or load the matching \`createv-<style>\` skill).
 - \`--genre ${id}\` is already applied.
 - \`--seconds 90\` — longer cut; \`--anim smooth|twos|threes|auto\` — cast drawing rate; \`--all-cast\` — keep Aryan & Meera in every shot.
+- \`--cast-aryan "<text>"\` / \`--cast-meera "<text>"\` / \`--cast "Aryan: ...; Meera: ..."\` / \`--cast-file <json>\` — restyle the cast for this video (default: house looks).
 - \`--lang hi\` (or "in Hindi" in the topic) — Hindi voiceover, subtitles stay English; \`--dual-audio\` adds a second track.
 - \`--no-audio\` / \`--no-install\` / \`--still\` — fast drafts and CI checks.
 ${cfg.tips.map((t) => `- ${t}`).join("\n")}

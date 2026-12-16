@@ -94,9 +94,11 @@ export const Smear: React.FC<{
   /** transform-origin X in % — set to the character's own centre so the stretch
       happens around the character instead of around the edge of the stage */
   originX?: number;
+  /** optional second beat (the mid-shot cut-in) that gets its own 1-frame smear */
+  hit2?: number | null;
   children: React.ReactNode;
-}> = ({ frame, hit, dir = 1, travel = 90, len = 1, originX = 50, children }) => {
-  const active = isSmearFrame(frame, hit, len);
+}> = ({ frame, hit, dir = 1, travel = 90, len = 1, originX = 50, hit2 = null, children }) => {
+  const active = isSmearFrame(frame, hit, len) || (hit2 !== null && isSmearFrame(frame, hit2, len));
   if (!active) return <>{children}</>;
   const sx = 1 + Math.min(0.6, travel / 260);
   const sy = 1 - Math.min(0.14, travel / 900);
@@ -259,6 +261,35 @@ export const WhipIn: React.FC<{
            background at the trailing edge */
         transform: `translateX(${dir * (1 - eased) * 22}%) scale(${1 + (1 - eased) * 0.16})`,
         filter: `blur(${(1 - eased) * 7}px)`,
+      }}
+    >
+      {children}
+    </div>
+  );
+};
+
+/**
+ * WhipOut — the mirror of WhipIn at the tail of a shot: the last few frames pan
+ * and blur toward the incoming beat, so a cut lands with momentum instead of a
+ * slideshow flip. Skipped on the final shot so the loop seam stays clean.
+ */
+export const WhipOut: React.FC<{
+  /** frames remaining in the shot (0 on the last frame) */
+  remaining: number;
+  duration?: number;
+  dir?: -1 | 1;
+  children: React.ReactNode;
+}> = ({ remaining, duration = 4, dir = 1, children }) => {
+  const t = clamp01(1 - remaining / Math.max(1, duration));
+  if (t <= 0) return <>{children}</>;
+  const eased = t * t;
+  return (
+    <div
+      style={{
+        position: "absolute",
+        inset: 0,
+        transform: `translateX(${-dir * eased * 16}%) scale(${1 + eased * 0.12})`,
+        filter: `blur(${eased * 6}px)`,
       }}
     >
       {children}

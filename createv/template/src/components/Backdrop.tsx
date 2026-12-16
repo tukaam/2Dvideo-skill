@@ -14,8 +14,14 @@ export const Backdrop: React.FC<{
   palette: Palette;
   /** 0..1 progress through the scene, used for slow drifts */
   progress?: number;
-}> = ({ kind, palette, progress = 0 }) => {
+  /** active style preset — print styles swap in a style-native ground for `paper` / `grid` */
+  style?: string;
+}> = ({ kind, palette, progress = 0, style }) => {
   const frame = useCurrentFrame();
+
+  /* Blueprint is a drawing sheet, not a mood: every backdrop becomes the same
+     deep-blue drafting plate so a synthwave grid or neon room never leaks in. */
+  if (style === "blueprint") return <BlueprintSheet palette={palette} frame={frame} />;
 
   switch (kind) {
     case "city":
@@ -29,7 +35,7 @@ export const Backdrop: React.FC<{
     case "grid":
       return <Grid palette={palette} frame={frame} />;
     case "paper":
-      return <Paper palette={palette} frame={frame} />;
+      return <Paper palette={palette} frame={frame} style={style} />;
     case "room":
       return <Room palette={palette} frame={frame} />;
     case "studio":
@@ -650,8 +656,61 @@ const Grid: React.FC<{ palette: Palette; frame: number }> = ({ palette, frame })
   </Sky>
 );
 
+/* ----------------------------------------------------------- blueprint sheet */
+/** Deep-blue drafting plate. The grid, wireframes, dimensions and sheet frame
+ *  are drawn on top by StyleLayer, so this only supplies the paper-blue ground. */
+const BlueprintSheet: React.FC<{ palette: Palette; frame: number }> = ({ palette, frame }) => (
+  <div
+    style={{
+      position: "absolute",
+      inset: 0,
+      overflow: "hidden",
+      background: "linear-gradient(180deg, #052a60 0%, #0b4692 46%, #062b5f 100%)",
+    }}
+  >
+    <div
+      style={{
+        position: "absolute",
+        inset: 0,
+        background: `radial-gradient(ellipse at 50% 34%, ${hexA(palette.accent, 0.34)} 0%, ${hexA(palette.accent2, 0.16)} 40%, transparent 68%)`,
+      }}
+    />
+    <svg
+      viewBox="0 0 1080 1920"
+      preserveAspectRatio="xMidYMid slice"
+      style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}
+    >
+      <g stroke="#c4e4ff" fill="none" opacity="0.16" strokeWidth="3">
+        <circle cx="540" cy="880" r="440" strokeDasharray="20 18" transform={`rotate(${frame * 0.1} 540 880)`} />
+        <circle cx="540" cy="880" r="340" />
+        <circle cx="540" cy="880" r="128" strokeDasharray="8 10" transform={`rotate(${-frame * 0.22} 540 880)`} />
+        <path d="M80 880 H1000 M540 420 V1340" strokeDasharray="14 14" />
+        <path d="M228 568 L852 1192 M852 568 L228 1192" opacity="0.4" />
+      </g>
+      <g fill="#cfe8ff" opacity="0.35">
+        <circle cx="540" cy="880" r="10" />
+        <circle cx="100" cy="880" r="7" />
+        <circle cx="980" cy="880" r="7" />
+        <circle cx="540" cy="440" r="7" />
+        <circle cx="540" cy="1320" r="7" />
+      </g>
+    </svg>
+    <div
+      style={{
+        position: "absolute",
+        inset: 0,
+        background: "radial-gradient(ellipse at 50% 48%, transparent 40%, rgba(2,14,36,0.55) 100%)",
+      }}
+    />
+  </div>
+);
+
 /* ------------------------------------------------------------------- paper */
-const Paper: React.FC<{ palette: Palette; frame: number }> = ({ palette, frame }) => (
+const Paper: React.FC<{ palette: Palette; frame: number; style?: string }> = ({ palette, frame, style }) => {
+  /* Print styles use a clean stock ground: StyleLayer prints the motif on top,
+     and notebook rules/doodles would fight a woodblock or riso sheet. */
+  if (style && style !== "anime") return <Sky palette={palette} angle={180} />;
+  return (
   <div style={{ position: "absolute", inset: 0, background: "#f7f1e3", overflow: "hidden" }}>
     {/* ruled lines */}
     <div
@@ -687,7 +746,8 @@ const Paper: React.FC<{ palette: Palette; frame: number }> = ({ palette, frame }
       />
     ))}
   </div>
-);
+  );
+};
 
 /* ------------------------------------------------------------------ utils */
 function hexA(hex: string, alpha: number): string {

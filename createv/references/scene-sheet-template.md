@@ -14,8 +14,8 @@ shot for a seamless loop.
 - **Timing:** drawing rate (`on ones`/`on twos`/`on threes`) · hit point · impact frame? · whip-in?
 - **Enhancement Layers (stack):**
   - `L1 SUBJECT` — beat name + role
-  - `L2 CAST LOCK` — Aryan + Meera, verbatim from the cast bible
-  - `L3 WORLD` — backdrop + palette + 90s anime style
+  - `L2 CAST` — the video's resolved Aryan + Meera descriptor (house look or custom), or "none this beat"
+  - `L3 WORLD` — backdrop + palette + the style's art direction
   - `L4 DEPTH` — haze value + camera move
   - `L5 ATMOSPHERE` — dust / petals / rain / embers
   - `L6 FOREGROUND` — bokeh / dust / sparks in front of the lens
@@ -23,8 +23,9 @@ shot for a seamless loop.
   - `L8 GRADE` — warm / cool / neon / noir + vignette + grain
   - `L9 STAGING` — who is framed, expressions, gestures
   - `L10 TIMING` — anticipation / action / settle / impact / whip
-  - `L11 NEGATIVE` — no 3D CGI, no distorted hands, no extra limbs…
-- **Master 2D Prompt:** *Subject + locked character block + action/expression + background + lighting/colour palette + 2D anime style + 9:16 vertical*
+  - `L11 STYLE` — the style preset's art direction (e.g. `sumi-e ink wash on rice paper…`)
+  - `L12 NEGATIVE` — style avoid-list + no 3D CGI, no distorted hands, no extra limbs…
+- **Master 2D Prompt:** *Subject + the video's cast descriptor + action/expression + background + lighting/colour palette + the style's art direction + 9:16 vertical*
 - **Negative Prompt:** *no 3D CGI, no distorted hands, no extra limbs, no blurry lineart, ...*
 
 ---

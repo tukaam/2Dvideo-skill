@@ -13,7 +13,9 @@ Input: a single quoted topic, quote, story or promo line. Output: a **60 s or lo
 | 4. Verify | absolute + video-director | still + QA report | QA checklist passes |
 | 5. Deliver | — | `video.mp4`, `REPORT.md` | honest report |
 
-The **style** (`--style`, default `anime`) is chosen at stage 0 and rides through every later stage: it narrows the palettes and backdrops the generator may use, replaces the art direction in the scene sheet, and picks the paper/ink skin and caption voice in the render (`styles.mjs` + `src/style.ts`). Six presets ship; the map to the wider Lemo-Opuscar library and the recipe for adding one are in `style-library.md`.
+The **style** (`--style`, default `anime`) is chosen at stage 0 and rides through every later stage: it narrows the palettes and backdrops the generator may use, replaces the art direction in the scene sheet, and picks the stock/ink treatments and caption voice in the render (`styles.mjs` + `src/style.ts` + `src/components/StyleLayer.tsx`). Six presets ship; the map to the wider Lemo-Opuscar library and the recipe for adding one are in `style-library.md`.
+
+The **cast look** is also chosen at stage 0: `--cast-aryan`, `--cast-meera`, `--cast` or `--cast-file` restyle either host from a plain-English description (or JSON). The look is resolved to `content/cast.json` + `src/castConfig.ts`; the same descriptor is printed in `L2 CAST` and in the sheet headers. With no cast flags the house Aryan / Meera looks are used. Schema and vocabulary: `cast-bible.md`.
 
 Two helper scripts guard the pipeline from the outside:
 
@@ -52,7 +54,8 @@ Because beats are roles rather than fixed scene numbers, decor and VFX follow th
 
 | Concern | Source of truth |
 |---|---|
-| Palettes (14, incl. 5 print grounds for the style presets) | `src/theme.ts` → `PALETTES`, selected per scene via `PALETTE_SETS` (`warm`/`cool`/`neon`/`calm`/`editorial`) or restricted by the chosen style |
+| Cast look | `src/castConfig.ts` (generated per project from `content/cast.json`) read by `src/components/ChaiActor.tsx` / `Meera.tsx` via `assets/HeroCharacter.tsx` / `assets/Meera.tsx`; schema in `src/cast.ts` |
+| Palettes (18, incl. 8 print stocks for the style presets) | `src/theme.ts` → `PALETTES`, selected per scene via `PALETTE_SETS` (`warm`/`cool`/`neon`/`calm`/`editorial`) or restricted by the chosen style |
 | Backdrops (8) | `src/components/Backdrop.tsx` — studio, room, city, transit, rooftop, space, grid, paper |
 | Camera | `push`, `pull`, `pan-left`, `pan-right`, `handheld`, `static` + parallax |
 | Motion | gestures (`idle`, `point`, `sip`, `wave`, `shrug`, `hold`, `think`), expressions, walk-in/out |
@@ -62,14 +65,15 @@ Because beats are roles rather than fixed scene numbers, decor and VFX follow th
 | Motion FX | `src/components/Motion.tsx` — entrance, word reveal, smear, impact frame, motion trail, whip pan, moving hold |
 | Shot performance | `src/motion/performance.ts` — arm swing with anticipation/overshoot, body hop + squash, look-at, camera punch-ins and impact shake |
 | Beat furniture | `src/components/BeatGraphics.tsx` — role-specific moving graphics behind the cast |
+| Style treatment | `src/components/StyleLayer.tsx` (ground / finish / frame passes) + `src/style.ts` skin values (`lightCaption`, paper, duotone, halftone, grid, edge) |
 | Graphic-only beats | `src/components/KineticScene.tsx` — the composition used when a scene has `focus: "none"` |
 
-Every scene therefore has its own palette + backdrop + camera move + gesture pair, while the locked cast (`assets/HeroCharacter.tsx`, `assets/Meera.tsx`) keeps the same design. A generator post-pass guarantees at least half the beats (min 5) are two-shots so no video turns into a monologue.
+Every scene therefore has its own palette + backdrop + camera move + gesture pair, while the cast (`assets/HeroCharacter.tsx`, `assets/Meera.tsx`) keeps the one look chosen for this video (`src/castConfig.ts` — custom via `--cast-*` flags, or the house default). A generator post-pass guarantees at least half the beats (min 5) are two-shots so no video turns into a monologue.
 
 A repeated role (a 60 s cut repeats several) rotates palette, backdrop and camera so the same beat never returns looking identical.
 
 ### When a beat has no cast
-Three roles — `truth`, `proof`, `count` — read better as motion design than as dialogue: a stamp, a bar chart, a countdown. Those scenes are generated with `focus: "none"`, and `Scene.tsx` renders `KineticScene` instead of a cast-decorated stage: a headline slams in on the hit frame, the graphic builds with the beat, rings expand from the centre, a chapter bar tracks the shot, and the caption still runs. `--all-cast` disables this and keeps Aryan and Meera in every shot. The scene prompt mirrors the choice (`L2 CAST LOCK — none this beat`), so a still generator does not paint characters into a graphic frame.
+Three roles — `truth`, `proof`, `count` — read better as motion design than as dialogue: a stamp, a bar chart, a countdown. Those scenes are generated with `focus: "none"`, and `Scene.tsx` renders `KineticScene` instead of a cast-decorated stage: a headline slams in on the hit frame, the graphic builds with the beat, rings expand from the centre, a chapter bar tracks the shot, and the caption still runs. `--all-cast` disables this and keeps Aryan and Meera in every shot. The scene prompt mirrors the choice (`L2 CAST — none this beat: no characters in frame, no faces, no hands.`), so a still generator does not paint characters into a graphic frame.
 
 ## Enhancement layer stack (per beat)
 
@@ -77,10 +81,11 @@ Composited in this order, all frame-driven CSS, no assets:
 
 ```
 backdrop → style ground (paper / ink duotone / plate / halftone-grid) → depth haze → decor/VFX → cast
-→ foreground bokeh → atmosphere → style finish (plate drift, ink bleed) → bloom → grade → vignette → halation → grain → captions
+→ foreground bokeh → atmosphere → style finish (plate drift, light overprint, grain, ink edge) → bloom → grade → vignette → halation → grain → captions
+→ style frame (border, cartouche, crop marks, masthead, title block — fixed to the screen)
 ```
 
-`layersFor(paletteKey, role, backdrop)` derives the values; they are also printed into the scene prompt as `L4`–`L8` so a still generator can reproduce the shot. `L11 STYLE` carries the chosen preset's art direction and `L12 NEGATIVE` merges the style's avoid-list; see `style-library.md`.
+`layersFor(paletteKey, role, backdrop)` derives the values; they are also printed into the scene prompt as `L4`–`L8` so a still generator can reproduce the shot. `L11 STYLE` carries the chosen preset's art direction and `L12 NEGATIVE` merges the style's avoid-list; see `style-library.md`. Print-stock styles (`lightCaption: true` — ink wash, ukiyo-e, riso, newsprint) skip the lens stack and print dark-ink captions, and `blueprint` replaces every backdrop with `BlueprintSheet`.
 
 ## Anime timing (per beat)
 
@@ -88,13 +93,14 @@ backdrop → style ground (paper / ink duotone / plate / halftone-grid) → dept
 |---|---|
 | Acting beat | anticipation (−18%) → action (`easeOutQuint`) → overshoot (+8%) → settle |
 | Performance | the arm swings from its rest pose into the gesture on the hit, the body hops and squashes, the head turns to the person being addressed |
-| Second beat | shots longer than 100 frames get a smaller reprise beat at hit + 58 |
+| Second beat | shots longer than 100 frames get a smaller reprise beat at hit + 58, plus a camera cut-in (+8.5% scale, sideways kick, 1-frame smear) |
 | Weight shift | slow ±9 px side-to-side all shot long, so a pose is never a still |
 | Hit point | action lands at 34% of the shot |
 | Smear | 1 frame (2 max), stretch along travel, squash across, anchored on the character's own centre |
 | Impact frame | 1–2 frames, invert + focus lines starting outside the cast silhouette |
-| Whip pan | every cut: 5–6 frames, 22% travel, 16% scale-up so no gap, blur 7 px → 0 |
-| Camera | punch-in on the hit (+4.5%) + 6-frame impact shake, on top of the scene's own move |
+| Whip pan | every cut: 5–6 frames in (`WhipIn`) and 5–6 frames out (`WhipOut`, last shot excepted), 22% travel, 16% scale-up so no gap, blur 7 px → 0 |
+| Camera | punch-in on the hit (+4.5%, scaled by `energy`) + 6-frame impact shake, on top of the scene's own move, handheld drift and a `LightSweep` |
+| Shot size | `CLOSE_ROLES` (`hook`, `win`, `pause`, `truth`, `count`, `loop`) frame closer, `WIDE_ROLES` (`scale`, `ask`, `cost`) pull wider |
 | Drawing rate | `smooth` 30/s · `twos` 15/s · `threes` 10/s (`--anim`) |
 | Holds | always a moving hold — drift, never a freeze |
 
@@ -102,7 +108,7 @@ Details and the frame-budget table: `animation-timing.md`.
 
 ## Scene prompt sheet requirements
 
-For each micro-scene: timestamp & duration; VO/audio sync + SFX; camera & motion; **timing** (drawing rate, hit point, impact, whip); palette + backdrop; gesture pair + expressions; master 2D prompt; the enhancement layer stack (`L1`–`L10`, `L11 STYLE`, `L12 NEGATIVE`); negative prompt. The generated sheet is headed with the story shape (genre), the visual style and the per-shot look list. Locked character prompts are pasted verbatim (see `cast-bible.md`) with only action/expression, camera and background changed. For a `focus: "none"` beat, `L2` and `L9` say so — no faces, no hands, the graphic carries the frame.
+For each micro-scene: timestamp & duration; VO/audio sync + SFX; camera & motion; **timing** (drawing rate, hit point, impact, whip); palette + backdrop; gesture pair + expressions; master 2D prompt; the enhancement layer stack (`L1`–`L10`, `L11 STYLE`, `L12 NEGATIVE`); negative prompt. The generated sheet is headed with the story shape (genre), the visual style, the cast summary and the per-shot look list. The `L2 CAST` line repeats the video's resolved cast descriptor (house look or custom, see `cast-bible.md`) with only action/expression, camera and background changed. For a `focus: "none"` beat, `L2` and `L9` say so — no faces, no hands, the graphic carries the frame.
 
 ## Timing math
 

@@ -1,12 +1,12 @@
 ---
 name: createv-listicle
-description: "Listicle preset for the createv video factory. Use when the user wants 5 ways ..., 3 tips ..., reasons to..., mistakes ... or runs `/createv-listicle \"<topic>\"`. Thin preset: load the `createv` skill and run its scaffolder with `--genre listicle` (suggested look: riso, or anime) to get a 60 s+ vertical 9:16 Short (1080x1920, 30 fps) with the locked Aryan & Meera cast, English subtitles and a language-aware Kitten TTS voiceover."
+description: "Listicle preset for the createv video factory. Use when the user wants 5 ways ..., 3 tips ..., reasons to..., mistakes ... or runs `/createv-listicle \"<topic>\"`. Thin preset: load the `createv` skill and run its scaffolder with `--genre listicle` (suggested look: riso, or anime) to get a 60 s+ vertical 9:16 Short (1080x1920, 30 fps) with the recurring Aryan & Meera cast (house look or restyled via --cast flags), English subtitles and a language-aware Kitten TTS voiceover."
 version: 1.0.0
 ---
 
 # /createv-listicle — Listicle short
 
-> **Named preset of `/createv`.** It does not change the pipeline — it pins the story shape and hands you the exact command. The cast, 60 s minimum, layered 2D animation, audio and QA gate come from the main `createv` skill.
+> **Named preset of `/createv`.** It does not change the pipeline — it pins the story shape and hands you the exact command. The cast (house look or restyled with `--cast-*`), 60 s minimum, layered 2D animation, audio and QA gate come from the main `createv` skill.
 
 **The shape:** Numbered tips: hook → the cost → mistake one → the fix → win → proof → scale → countdown → loop.
 
@@ -21,7 +21,7 @@ version: 1.0.0
    node "$HOME/.agents/skills/createv/scripts/createv.mjs" "<TOPIC>" --genre listicle --render
    ```
    Not installed at `~/.agents/skills/createv`? From a repo checkout run `node ../../createv/scripts/createv.mjs "<TOPIC>" --genre listicle --render` (paths relative to this skill's folder). Output lands in `./out/<slug>/video.mp4`; pass `--out ./out/my-cut` to choose the folder.
-3. **Verify by looking** — apply `createv/references/qa-checklist.md` (format, English subtitles in every shot, locked cast, motion in every shot, non-silent audio in the right language tag, loop seam) and open the extracted frames before reporting done.
+3. **Verify by looking** — apply `createv/references/qa-checklist.md` (format, English subtitles in every shot, cast matches the requested look, style treatment visible, motion in every shot, non-silent audio in the right language tag, loop seam) and open the extracted frames before reporting done.
 
 **Look proof before the full render:** swap `--render` for `--still --frame 45` (one PNG at `out/<slug>/out/still.png`) or use `--render --frames 0-90` for the first 3 seconds.
 
@@ -48,13 +48,14 @@ node "$HOME/.agents/skills/createv/scripts/createv.mjs" "7 ways to make a messy 
 - `--style anime|inkwash|ukiyoe|riso|blueprint|newsprint` — pick the look (or load the matching `createv-<style>` skill).
 - `--genre listicle` is already applied.
 - `--seconds 90` — longer cut; `--anim smooth|twos|threes|auto` — cast drawing rate; `--all-cast` — keep Aryan & Meera in every shot.
+- `--cast-aryan "<text>"` / `--cast-meera "<text>"` / `--cast "Aryan: ...; Meera: ..."` / `--cast-file <json>` — restyle the cast for this video (default: house looks).
 - `--lang hi` (or "in Hindi" in the topic) — Hindi voiceover, subtitles stay English; `--dual-audio` adds a second track.
 - `--no-audio` / `--no-install` / `--still` — fast drafts and CI checks.
 - Start the topic with the number ("5 habits …") so the list framing is obvious.
 - First shot is the hook, then one mistake/fix pair, then a countdown beat.
 
 ## Do not change
-- **Cast lock** — Aryan (sage-green utility jacket, round silver glasses, chai cup) and Meera (cream-lavender cardigan, pastel-yellow hairclip) come from `createv/template/assets/HeroCharacter.tsx` and `Meera.tsx`. Never redraw them; the style prints the world, not the cast.
+- **Cast** — Aryan and Meera come from `createv/template/assets/HeroCharacter.tsx` and `Meera.tsx` and read the look from `src/castConfig.ts` (house look by default; restyle per video with `--cast-aryan` / `--cast-meera` / `--cast` / `--cast-file`, see `createv/references/cast-bible.md`). Never redraw them; the style prints the world, not the cast.
 - **Format** — 1080x1920 (9:16), 30 fps, 60 s minimum (1800+ frames).
 - **English subtitles** in every shot, whatever the voiceover language.
 - **No watermark, logo or brand tag.**

@@ -10,12 +10,12 @@ import { Meera } from "../../assets/Meera";
 import { KineticCaption } from "../components/KineticCaption";
 import { StyleLayer } from "../components/StyleLayer";
 import { Atmosphere, ColorGrade, DepthHaze, Foreground, Halation, LightBloom } from "../components/Layers";
-import { ImpactFrame, Smear, WhipIn } from "../components/Motion";
+import { ImpactFrame, Smear, WhipIn, WhipOut } from "../components/Motion";
 import { BeatGraphics } from "../components/BeatGraphics";
 import { KineticScene } from "../components/KineticScene";
 import { BeatProvider, DrawingRateProvider } from "../motion/motionContext";
-import { cameraPunch, cameraShake } from "../motion/performance";
-import { hitFrameFor } from "../motion/timing";
+import { cameraPunch, cameraShake, secondBeat } from "../motion/performance";
+import { clamp01, hitFrameFor, rnd } from "../motion/timing";
 import type { DrawingRate } from "../motion/timing";
 import {
   SpeedLines,
@@ -25,6 +25,7 @@ import {
   DarkAura,
   SunBeams,
   ChibiBurst,
+  LightSweep,
 } from "../components/Vfx";
 
 export interface SceneProps {
@@ -47,6 +48,10 @@ export const Scene: React.FC<SceneProps> = ({ sceneId }) => {
   /* One style per video: `createv --style ukiyoe` writes STYLE, and every shot
      shares its paper, duotone and caption voice. */
   const skin = getSkin(STYLE);
+  /* Light-stock print styles (ink wash, ukiyo-e, riso, newsprint) are printed
+     on paper, not shot through a lens: haze, colour grade and lens vignette
+     would only dirty the sheet, so their own paper/ink layers carry the look. */
+  const printStock = !!skin.lightCaption;
   const backdrop = (entry as ExtraScene).backdrop ?? "studio";
   const camera = (entry as ExtraScene).cameraMove ?? "push";
   const focus = (entry as ExtraScene).focus ?? "both";
@@ -56,19 +61,20 @@ export const Scene: React.FC<SceneProps> = ({ sceneId }) => {
   const castFree = focus === "none";
   const role = (entry as ExtraScene).role ?? legacyRole(entry.id);
 
-  // Camera motion — a slow, deliberate move per scene keeps the frame alive.
-  const cam = cameraTransform(camera, progress);
+  // Camera motion — a deliberate move per scene, plus a live handheld drift
+  // and a mid-shot cut-in, so the frame is never a static photograph.
+  const cam = cameraTransform(camera, progress, frame);
 
   // Characters walk in during the first few frames. Start partly visible so a
   // hard cut never shows an empty stage for the first frame.
   const enter = Math.min(1, 0.34 + progress / 0.14);
   const gestureA = ((entry as ExtraScene).gestureA ?? "idle") as Gesture;
   const gestureM = ((entry as ExtraScene).gestureM ?? "idle") as Gesture;
-  /* A hand that is waving, pointing or thinking is not holding a cup — drop it
-     so the cup never floats away from the palm. */
+  /* A hand that is waving, pointing or thinking is not holding a prop — drop it
+     so the cup / phone / book never floats away from the palm. */
   const cupInHand = !["wave", "point", "think"].includes(gestureA);
 
-  const cast = castFor(focus, (entry as ExtraScene).aryanExpression, (entry as ExtraScene).meeraExpression, progress);
+  const cast = castFor(focus, (entry as ExtraScene).aryanExpression, (entry as ExtraScene).meeraExpression, progress, role);
 
   /* Enhancement layer stack — per-scene air, highlights and colour temperature.
      Defaults are derived from the palette so a hand-written config still works. */
@@ -97,15 +103,24 @@ export const Scene: React.FC<SceneProps> = ({ sceneId }) => {
   const smearDir: 1 | -1 = role === "cost" || role === "hard" ? -1 : 1;
   const smearTravel = role === "count" || role === "hook" ? 110 : 72;
 
+  /* Second beat: long shots get a quick cut-in halfway through the hold, with
+     its own 1-frame smear and hop, so a 4 s shot plays like two set-ups. */
+  const second = secondBeat(hit, duration);
+  const cutT = second !== null ? clamp01((localFrame - (second - 3)) / 6) : 0;
+  const cutEase = 1 - Math.pow(1 - cutT, 3);
+  const cutScale = 1 + cutEase * 0.085;
+  const cutX = (1 - cutEase) * -18 * smearDir;
+
   /* Camera performance: a punch-in on the hit plus a short impact shake.
      Applied on top of the scene's own push/pull so the move still reads. */
-  const punch = 1 + cameraPunch(localFrame, hit, energy);
+  const punch = (1 + cameraPunch(localFrame, hit, energy)) * cutScale;
   const shake = cameraShake(localFrame, hit, energy);
   const camTransform =
-    `${cam.transform === "none" ? "" : `${cam.transform} `}scale(${punch}) translate(${shake.x}px, ${shake.y}px)`.trim();
+    `${cam.transform === "none" ? "" : `${cam.transform} `}scale(${punch.toFixed(4)}) translate(${(shake.x + cutX).toFixed(2)}px, ${(shake.y + (second !== null && localFrame >= second - 3 && localFrame <= second + 2 ? (rnd(localFrame) - 0.5) * 10 : 0)).toFixed(2)}px)`.trim();
+  const isLastScene = entry.id === SCENES[SCENES.length - 1].id;
 
   /* Mood-driven 2D VFX: every beat gets effects that fit the emotion, while
-     the locked cast design never changes. */
+     the cast look stays exactly as configured for this video. */
   const moodIn = Math.min(1, progress / 0.12);
   const happyBeat =
     cast.meeraExpression === "happy" ||
@@ -121,6 +136,7 @@ export const Scene: React.FC<SceneProps> = ({ sceneId }) => {
     <div style={{ position: "absolute", inset: 0, overflow: "hidden", background: theme.from }}>
       {/* ── stage: background + decor + characters move with the camera ── */}
       <WhipIn frame={whip ? localFrame : 999} duration={energy > 1.4 ? 5 : 6} dir={smearDir}>
+        <WhipOut remaining={isLastScene ? 999 : duration - localFrame} duration={4} dir={smearDir}>
         <div
           style={{
             position: "absolute",
@@ -129,10 +145,10 @@ export const Scene: React.FC<SceneProps> = ({ sceneId }) => {
             transformOrigin: cam.origin,
           }}
         >
-        <Backdrop kind={backdrop} palette={theme} progress={progress} />
+        <Backdrop kind={backdrop} palette={theme} progress={progress} style={STYLE} />
 
         {/* L1 — depth haze separates the world from the cast */}
-        <DepthHaze palette={theme} strength={haze} />
+        <DepthHaze palette={theme} strength={printStock ? haze * 0.18 : haze} />
 
         {/* warm floor pool: gives the cast a lit stage to stand on so their
             shoes never sink into a dark floor, and adds depth to the shot */}
@@ -154,11 +170,11 @@ export const Scene: React.FC<SceneProps> = ({ sceneId }) => {
 
         {/* style treatment, world half: paper stock, ink duotone, plate offset,
             halftone / drafting grid. Sits under the cast so the characters keep
-            their locked colours — the *world* is the print. */}
+            the video's configured cast colours — the *world* is the print. */}
         <StyleLayer skin={skin} variant="ground" />
 
         {/* cozy sunbeams / dramatic aura behind the cast */}
-        {cozyBeat && <SunBeams color={theme.highlight} intensity={0.3 * moodIn} />}
+        {cozyBeat && <SunBeams color={theme.highlight} intensity={(printStock ? 0.18 : 0.3) * moodIn} />}
         {panicBeat && <DarkAura intensity={0.4 * moodIn} color={theme.dark ? "#7c3aed" : "#5b2a86"} />}
 
         {/* SceneDecor is furniture drawn *behind* the cast. With no cast it would
@@ -183,10 +199,12 @@ export const Scene: React.FC<SceneProps> = ({ sceneId }) => {
         )}
         {cast.aryanExpression === "chibi" && <ChibiBurst color={theme.highlight} />}
 
+        {/* GLOBAL beats: the rigs measure local frames from `start`, so the hit
+            is handed over in global frames (start + local hit). */}
         {cast.meera && (
           <DrawingRateProvider rate={drawingRate}>
-            <BeatProvider beat={{ start, duration, hit, energy, partner: cast.aryan ? 1 : 0 }}>
-              <Smear frame={localFrame} hit={hit} dir={smearDir} travel={smearTravel} len={1} originX={cast.meeraX * 100}>
+            <BeatProvider beat={{ start, duration, hit: start + hit, energy, partner: cast.aryan ? 1 : 0 }}>
+              <Smear frame={localFrame} hit={hit} hit2={second} dir={smearDir} travel={smearTravel} len={1} originX={cast.meeraX * 100}>
                 <div style={{ position: "absolute", inset: 0, zIndex: 4, transform: `translateX(${-cam.parallax * 0.6}px)` }}>
                   <Meera
                     expression={cast.meeraExpression}
@@ -205,8 +223,8 @@ export const Scene: React.FC<SceneProps> = ({ sceneId }) => {
         )}
         {cast.aryan && (
           <DrawingRateProvider rate={drawingRate}>
-            <BeatProvider beat={{ start, duration, hit, energy, partner: cast.meera ? -1 : 0 }}>
-              <Smear frame={localFrame} hit={hit} dir={smearDir} travel={smearTravel} len={1} originX={cast.aryanX * 100}>
+            <BeatProvider beat={{ start, duration, hit: start + hit, energy, partner: cast.meera ? -1 : 0 }}>
+              <Smear frame={localFrame} hit={hit} hit2={second} dir={smearDir} travel={smearTravel} len={1} originX={cast.aryanX * 100}>
                 <div style={{ position: "absolute", inset: 0, zIndex: 4, transform: `translateX(${-cam.parallax * 0.4}px)` }}>
                   <HeroCharacter
                     expression={cast.aryanExpression}
@@ -227,15 +245,28 @@ export const Scene: React.FC<SceneProps> = ({ sceneId }) => {
         {/* success sparkles float above the cast */}
         {happyBeat && <AnimeSparkles count={12} color={theme.highlight} strength={0.85 * moodIn} />}
 
-        {/* L5/L6 — air in front of the cast: bokeh + drifting particles */}
-        <Foreground kind={foreground} color={theme.highlight} strength={0.42 * moodIn} />
-        <Atmosphere kind={atmosphere} color={theme.highlight} strength={0.5} />
+        {/* living light: drifting key light + a sheen that crosses each shot */}
+        <LightSweep
+          color={theme.highlight}
+          intensity={printStock ? 0.12 : theme.dark ? 0.34 : 0.42}
+          progress={progress}
+        />
 
-        {/* style treatment, finish half: plate drift + ink bleed at the frame
-            edge, applied over everything so the cast sits on the same sheet */}
+        {/* L5/L6 — air in front of the cast: bokeh + drifting particles */}
+        <Foreground kind={foreground} color={theme.highlight} strength={(printStock ? 0.2 : 0.42) * moodIn} />
+        <Atmosphere kind={atmosphere} color={theme.highlight} strength={printStock ? 0.3 : 0.5} />
+
+        {/* style treatment, finish half: plate drift + light overprint + ink
+            bleed at the frame edge, applied over everything so the cast sits
+            on the same sheet */}
         <StyleLayer skin={skin} variant="finish" />
         </div>
+      </WhipOut>
       </WhipIn>
+
+      {/* style treatment, sheet half: print border, cartouche, crop marks,
+          title block and stamp stay fixed to the screen while the camera moves */}
+      <StyleLayer skin={skin} variant="frame" />
 
       {/* the 1–2 frame impact punctuation on the beat's hit frame */}
       {impact && (
@@ -248,11 +279,17 @@ export const Scene: React.FC<SceneProps> = ({ sceneId }) => {
         />
       )}
 
-      {/* L7/L8 — lens stack: bloom, colour grade, halation */}
-      <LightBloom palette={theme} strength={bloom} progress={progress} />
-      <ColorGrade kind={grade} dark={theme.dark} strength={0.5} />
-      <VignetteGlow strength={0.3} />
-      <Halation color={theme.highlight} strength={halation} />
+      {/* L7/L8 — lens stack: bloom, colour grade, halation. Light-stock print
+          styles skip it: their stock, duotone and edge ink already live in
+          StyleLayer and a cinematic grade only muddies the paper. */}
+      {!printStock && (
+        <>
+          <LightBloom palette={theme} strength={bloom} progress={progress} />
+          <ColorGrade kind={grade} dark={theme.dark} strength={0.5} />
+          <VignetteGlow strength={0.3} />
+          <Halation color={theme.highlight} strength={halation} />
+        </>
+      )}
 
       {/* Loop flash: Scene01 opens and the last scene closes on a short white
           flash so the cut back to frame 0 reads as a seamless loop. Kept to
@@ -406,42 +443,59 @@ function legacyRole(id: string): string {
   return map[id] ?? "shift";
 }
 
-function cameraTransform(move: CameraMove, p: number): { transform: string; origin: string; parallax: number } {
+function cameraTransform(
+  move: CameraMove,
+  p: number,
+  frame: number
+): { transform: string; origin: string; parallax: number } {
   const ease = p * p * (3 - 2 * p);
+  /* handheld air: even a "static" shot breathes, so the frame is never a still */
+  const dx = Math.sin(frame / 31) * 5 + Math.sin(frame / 17) * 2;
+  const dy = Math.cos(frame / 43) * 4;
+  const rot = Math.sin(frame / 59) * 0.35;
+  const air = `translate(${dx.toFixed(2)}px, ${dy.toFixed(2)}px) rotate(${rot.toFixed(3)}deg)`;
   switch (move) {
     case "push":
-      return { transform: `scale(${1 + ease * 0.07})`, origin: "50% 55%", parallax: 0 };
+      return { transform: `scale(${(1 + ease * 0.13).toFixed(4)}) ${air}`, origin: "50% 58%", parallax: 0 };
     case "pull":
-      return { transform: `scale(${1.09 - ease * 0.07})`, origin: "50% 50%", parallax: 0 };
+      return { transform: `scale(${(1.16 - ease * 0.13).toFixed(4)}) ${air}`, origin: "50% 52%", parallax: 0 };
     case "pan-left":
-      return { transform: `scale(1.06) translateX(${3 - ease * 6}%)`, origin: "50% 50%", parallax: 8 };
+      return { transform: `scale(1.12) translateX(${(4.5 - ease * 9).toFixed(2)}%) ${air}`, origin: "50% 52%", parallax: 14 };
     case "pan-right":
-      return { transform: `scale(1.06) translateX(${-3 + ease * 6}%)`, origin: "50% 50%", parallax: 8 };
+      return { transform: `scale(1.12) translateX(${(-4.5 + ease * 9).toFixed(2)}%) ${air}`, origin: "50% 52%", parallax: 14 };
     case "handheld":
       return {
-        transform: `scale(1.04) translate(${Math.sin(p * 9) * 6}px, ${Math.cos(p * 7) * 5}px) rotate(${Math.sin(p * 5) * 0.5}deg)`,
-        origin: "50% 50%",
-        parallax: 4,
+        transform: `scale(1.08) translate(${(Math.sin(p * 9) * 13 + dx).toFixed(1)}px, ${(Math.cos(p * 7) * 11 + dy).toFixed(1)}px) rotate(${(Math.sin(p * 5) * 1.2 + rot).toFixed(2)}deg)`,
+        origin: "50% 52%",
+        parallax: 8,
       };
     case "static":
     default:
-      return { transform: "none", origin: "50% 50%", parallax: 0 };
+      return { transform: `scale(${(1.03 + ease * 0.03).toFixed(4)}) ${air}`, origin: "50% 55%", parallax: 0 };
   }
 }
 
-/** Assign positions + expressions from the scene focus, with no fixed switch. */
+/** Roles that play as close-ups / wide shots, so the edit has real shot variety. */
+const CLOSE_ROLES = ["hook", "win", "pause", "truth", "count", "loop"];
+const WIDE_ROLES = ["scale", "ask", "cost"];
+
+/** Assign positions, framing and expressions from the scene focus. */
 function castFor(
   focus: Focus,
   aryanExpression?: ExtraScene["aryanExpression"],
   meeraExpression?: ExtraScene["meeraExpression"],
-  progress = 0.5
+  progress = 0.5,
+  role = ""
 ) {
   const meera = focus === "meera" || focus === "both";
   const aryan = focus === "aryan" || focus === "both";
   const solo = focus === "meera" || focus === "aryan";
+  const shot = CLOSE_ROLES.includes(role) ? "close" : WIDE_ROLES.includes(role) ? "wide" : "medium";
 
-  const meeraX = focus === "both" ? 0.3 : 0.5;
-  const aryanX = focus === "both" ? 0.71 : 0.5;
+  const meeraX = focus === "both" ? (shot === "wide" ? 0.28 : 0.3) : 0.5;
+  const aryanX = focus === "both" ? (shot === "wide" ? 0.72 : 0.7) : 0.5;
+  const soloScale = shot === "close" ? 1.3 : shot === "wide" ? 0.88 : 1.06;
+  const duoScale = shot === "close" ? 1.1 : shot === "wide" ? 0.9 : 1;
 
   return {
     meera,
@@ -451,12 +505,12 @@ function castFor(
     aryanExpression: (aryanExpression ?? "calm") as "calm" | "smirk" | "glint" | "sip" | "chibi",
     meeraX,
     meeraY: solo ? 0.5 : 0.53,
-    meeraSize: solo ? 600 : 500,
+    meeraSize: solo ? Math.round(600 * soloScale) : Math.round(500 * duoScale),
     meeraFlip: focus === "both",
     aryanX,
     aryanY: solo ? 0.5 : 0.53,
-    aryanSize: solo ? 620 : 550,
-    aryanCup: aryanExpression !== "sip" ? true : true,
+    aryanSize: solo ? Math.round(620 * soloScale) : Math.round(550 * duoScale),
+    aryanCup: true,
   };
 }
 

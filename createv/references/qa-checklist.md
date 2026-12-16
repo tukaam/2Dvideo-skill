@@ -15,7 +15,9 @@ Run after the master render. Report only what you measured or opened.
 - [ ] Cast is animated with an acting beat (anticipation visible before the move, settle after it) — not a linear slide.
 - [ ] Any smear frame exists for **1–2 frames only** (a smear held longer looks like a mutated shape).
 - [ ] Any impact frame exists for **1–2 frames only**, and its focus lines start outside the character silhouette (no lines across faces).
-- [ ] Whip-in (when used) is 4–6 frames and does not empty the stage.
+- [ ] Whip-in and whip-out (when used) are 4–6 frames and do not empty the stage.
+- [ ] The camera cuts in on a shot's second beat (+8.5% scale, 1-frame smear) on shots longer than ~3 s.
+- [ ] Camera punch-in/shake lands on the beat's hit and the shot-size alternates between close and wide roles.
 - [ ] No dead-still hold anywhere: a long pose still drifts/breathes.
 - [ ] Drawing rate matches the request (`--anim`), and lip-sync still reads at the chosen rate.
 - [ ] Frames inspected: the impact frame, the first frame of a whip-in, a mid-shot, and the loop seam.
@@ -26,14 +28,27 @@ Run after the master render. Report only what you measured or opened.
 ## Style (`--style`)
 - [ ] `STYLE` in `src/scenesConfig.ts` matches the requested preset, and every shot's palette/backdrop comes from that preset's family.
 - [ ] The scene sheet's master prompts and `L11 STYLE` / `L12 NEGATIVE` carry the style's art direction, not the default anime line.
-- [ ] The world reads as the style (paper tooth, ink, plate drift, halftone or drafting grid) at two different frames.
-- [ ] The cast still looks like Aryan and Meera: their greens and lavenders survive the treatment - the style prints the world, not the faces.
-- [ ] Captions are legible on the stock: dark ink on light stock (no grey scrim slab), white type with an ink-tinted scrim on blue print / newsprint.
+- [ ] The world reads as the style at two different frames:
+  - `inkwash`: rice paper, wet ink-wash mountain bands, bamboo, red hanko seal, ink margin.
+  - `ukiyoe`: washi + woodgrain, indigo band, vermilion sun, kasumi cloud bars, seigaiha wave band, carved border + cartouche.
+  - `riso`: pink/teal flat fields, two misregistered halftone dot plates, crop marks + colour bar.
+  - `blueprint`: every shot is a drafting sheet — blue gradient, grid, cube + gear callout, dimension labels, title block, sheet index.
+  - `newsprint`: aged stock, halftone, fixed masthead, column rules, red stamp, folded corner.
+- [ ] Fixed frame furniture (masthead, border, title block, crop marks) stays on screen through the camera push and whip pan — it is not cropped by the camera.
+- [ ] The cast keeps the look chosen for this video and its own colours survive the treatment — the style prints the world, not the faces.
+- [ ] Captions are legible on the stock: dark ink on light stock (no grey scrim slab), white type with an ink-tinted scrim on blueprint.
+
+## Cast (`--cast-*`)
+- [ ] `content/cast.json` and `src/castConfig.ts` carry the requested look; with no cast flags they carry the house Aryan / Meera look.
+- [ ] `L2 CAST` in the scene sheet names the same descriptor the render shows (hair, glasses, outfit, accessory, prop) — the words match the pixels.
+- [ ] Hair style, glasses, outfit silhouette, accessory and prop match the request; `no cup` / `empty-handed` really leaves the hand empty; `no glasses` leaves no frame.
+- [ ] Derived shades look right: the outfit's light/dark/line variants and the skin shade match the primary colours.
+- [ ] On `focus: "none"` beats `L2` says "none this beat" and no faces or hands are drawn.
 
 ## Content
 - [ ] **English captions** appear in every scene (Hindi audio never removes the English line; no Hindi-only frames).
-- [ ] Aryan matches locked design (jet-black hair, round silver glasses, sage-green oversize jacket, chai cup).
-- [ ] Meera matches locked design (wavy dark hair, pastel-yellow hairclip, cream-lavender cardigan).
+- [ ] Aryan matches the look chosen for this video (house default: jet-black messy hair, round silver glasses, sage-green jacket, chai cup).
+- [ ] Meera matches the look chosen for this video (house default: wavy dark hair, pastel-yellow hairclip, cream-lavender cardigan).
 - [ ] **Motion in every scene**: pose changes between frames (breathing/gesture/walk-in/head turn), speaker's jaw moves, no frozen character.
 - [ ] Secondary physics visible: blink, hair/fabric sway, steam, sweat-drop or sparkle on the relevant beat.
 - [ ] Look changes across scenes: different palette and/or backdrop, camera move present.
@@ -44,7 +59,7 @@ Run after the master render. Report only what you measured or opened.
 ## Visual quality
 - [ ] No black/blank frames in the middle of the video (a hard cut may never start on an empty stage).
 - [ ] No text overflowing the frame; captions inside the safe center-lower zone (avoid bottom ~250 px and right ~120 px).
-- [ ] No distorted limbs / broken lineart; hands stay attached to sleeves and the chai cup stays upright except during a sip.
+- [ ] No distorted limbs / broken lineart; hands stay attached to sleeves and the prop (chai cup, mug, phone, book) stays upright in the hand except during a sip.
 - [ ] Grain, vignette and speed lines do not crush legibility.
 
 ## Audio

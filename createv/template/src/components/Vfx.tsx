@@ -276,3 +276,53 @@ export const SweatDrop: React.FC<{ x?: number; y?: number; size?: number }> = ({
     </div>
   );
 };
+
+/* ------------------------------------------------------------ light sweep */
+/**
+ * LightSweep — animated lighting that keeps every shot alive even on a held
+ * pose: a soft key light drifts across the frame and a diagonal sheen passes
+ * over the scene once per shot. Pure frame-driven gradients, so it costs
+ * nothing and renders the same on every machine. Sits above the cast but under
+ * the print finish, so it reads as light in the world, not a filter.
+ */
+export const LightSweep: React.FC<{
+  color?: string;
+  intensity?: number;
+  /** 0..1 shot progress — schedules the diagonal sheen across the shot */
+  progress?: number;
+}> = ({ color = "#fff2d0", intensity = 0.3, progress = 0 }) => {
+  const frame = useCurrentFrame();
+  const gx = 50 + Math.sin(frame / 42) * 22;
+  const gy = 34 + Math.cos(frame / 57) * 10;
+  /* sheen crosses once, during the back half of the shot */
+  const sheenT = Math.min(1, Math.max(0, (progress - 0.18) / 0.62));
+  const sheenX = -70 + sheenT * 220;
+  const sheenOpacity = Math.sin(sheenT * Math.PI) * 0.55;
+  return (
+    <div style={{ position: "absolute", inset: 0, pointerEvents: "none", zIndex: 5, overflow: "hidden" }}>
+      <div
+        style={{
+          position: "absolute",
+          inset: 0,
+          background: `radial-gradient(ellipse 62% 46% at ${gx}% ${gy}%, ${color} 0%, transparent 70%)`,
+          opacity: intensity * 0.55,
+          mixBlendMode: "screen",
+        }}
+      />
+      <div
+        style={{
+          position: "absolute",
+          top: "-30%",
+          bottom: "-30%",
+          left: `${sheenX}%`,
+          width: "34%",
+          background: `linear-gradient(105deg, transparent 0%, ${color} 46%, #ffffff 52%, ${color} 58%, transparent 100%)`,
+          opacity: sheenOpacity * intensity * 1.1,
+          mixBlendMode: "screen",
+          transform: "rotate(8deg)",
+          filter: "blur(14px)",
+        }}
+      />
+    </div>
+  );
+};

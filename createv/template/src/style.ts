@@ -2,13 +2,15 @@
  * style.ts — the renderer half of the /createv style presets.
  *
  * `createv --style <id>` writes `STYLE` into src/scenesConfig.ts. That id picks a
- * skin here: the paper, duotone, halftone or drafting-grid overlay plus the
+ * skin here: the paper, duotone, halftone or drafting-grid treatment plus the
  * caption typeface. The generator half (palettes, backdrops, prompt lines) lives
  * in createv/styles.mjs — the ids must stay in sync.
  *
- * Every preset is a *treatment*, not a filter dump: one texture, one colour
- * bias, one type voice, and at most a two-plate offset. If a skin needs three
- * overlays to read, it is too heavy.
+ * Every preset is a *treatment*, not a filter dump: one paper stock, one ink or
+ * duotone bias, one motif drawn from the print process itself (brush + seal,
+ * woodblock wave + print frame, riso dots + misregistration, drafting grid +
+ * wireframe, masthead + stamp), and a caption voice. The motif sits under the
+ * cast so the world is the print and the cast keeps its configured colours.
  */
 
 export type StyleId =
@@ -84,17 +86,17 @@ export const SKINS: Record<StyleId, Skin> = {
     id: "inkwash",
     lemo: "ink-wash",
     label: "Ink wash",
-    paper: { base: "#f2ebd9", opacity: 0.22, fiber: 0.07 },
-    duotone: { shadow: "#1b3149", shadowOpacity: 0.2, light: "#fdf8e9", lightOpacity: 0.12 },
+    paper: { base: "#f1e6cf", opacity: 0.42, fiber: 0.13 },
+    duotone: { shadow: "#1f2c38", shadowOpacity: 0.12, light: "#fff6e0", lightOpacity: 0.34 },
     scrim: "26,38,52",
     lightCaption: true,
-    edge: { color: "#0d1620", opacity: 0.55, inset: 26 },
-    grain: 0.1,
-    vignette: 0.4,
+    edge: { color: "#0b1218", opacity: 0.3, inset: 20 },
+    grain: 0.12,
+    vignette: 0.22,
     caption: {
       font: SERIF,
       weight: 700,
-      color: "#16273d",
+      color: "#17242f",
       highlightA: "#1d6f63",
       highlightM: "#a8500f",
       shadow: "0 0 2px rgba(255,250,238,0.9), 0 3px 0 rgba(255,250,238,0.55)",
@@ -105,18 +107,18 @@ export const SKINS: Record<StyleId, Skin> = {
     id: "ukiyoe",
     lemo: "ukiyoe",
     label: "Ukiyo-e",
-    paper: { base: "#f3e2be", opacity: 0.24, fiber: 0.1 },
-    duotone: { shadow: "#1b3560", shadowOpacity: 0.18, light: "#fff0cd", lightOpacity: 0.16 },
-    plate: { color: "#b8362c", opacity: 0.07, dx: 5, dy: 4 },
+    paper: { base: "#f1ddb3", opacity: 0.46, fiber: 0.15 },
+    duotone: { shadow: "#162a50", shadowOpacity: 0.11, light: "#ffeec2", lightOpacity: 0.3 },
+    plate: { color: "#b8362c", opacity: 0.06, dx: 5, dy: 4 },
     scrim: "30,42,71",
     lightCaption: true,
-    edge: { color: "#16233d", opacity: 0.5, inset: 30 },
-    grain: 0.08,
-    vignette: 0.34,
+    edge: { color: "#14203a", opacity: 0.26, inset: 18 },
+    grain: 0.09,
+    vignette: 0.2,
     caption: {
       font: SERIF,
       weight: 800,
-      color: "#1b2c4a",
+      color: "#16264a",
       highlightA: "#1a6a5e",
       highlightM: "#b8362c",
       shadow: "0 0 2px rgba(255,247,228,0.95), 0 3px 0 rgba(255,247,228,0.6)",
@@ -127,21 +129,21 @@ export const SKINS: Record<StyleId, Skin> = {
     id: "riso",
     lemo: "risograph",
     label: "Risograph",
-    paper: { base: "#fff2e4", opacity: 0.16, fiber: 0.05 },
-    duotone: { shadow: "#ff2f7a", shadowOpacity: 0.14, light: "#22c4d6", lightOpacity: 0.12 },
-    plate: { color: "#ff2f7a", opacity: 0.1, dx: 6, dy: -5 },
+    paper: { base: "#fff1e0", opacity: 0.4, fiber: 0.09 },
+    duotone: { shadow: "#ff2f7a", shadowOpacity: 0.14, light: "#2ad2e0", lightOpacity: 0.22 },
+    plate: { color: "#ff2f7a", opacity: 0.07, dx: 6, dy: -5 },
     scrim: "18,32,58",
     lightCaption: true,
-    halftone: { color: "#12203a", opacity: 0.12, size: 3, gap: 6 },
-    grain: 0.07,
-    vignette: 0.22,
+    halftone: { color: "#12203a", opacity: 0.09, size: 2.2, gap: 9 },
+    grain: 0.09,
+    vignette: 0.12,
     caption: {
       font: SANS,
       weight: 900,
       color: "#161f38",
-      highlightA: "#0f7f91",
-      highlightM: "#e4145f",
-      shadow: "3px 3px 0 rgba(255,47,122,0.4), -3px -3px 0 rgba(34,196,214,0.35)",
+      highlightA: "#0c6e80",
+      highlightM: "#d6115a",
+      shadow: "3px 3px 0 rgba(255,47,122,0.42), -3px -3px 0 rgba(18,169,189,0.38)",
     },
   },
 
@@ -149,12 +151,12 @@ export const SKINS: Record<StyleId, Skin> = {
     id: "blueprint",
     lemo: "blueprint",
     label: "Blueprint",
-    duotone: { shadow: "#052759", shadowOpacity: 0.3, light: "#3782f0", lightOpacity: 0.16 },
-    grid: { color: "#d3e9ff", opacity: 0.16, size: 56 },
+    duotone: { shadow: "#041d47", shadowOpacity: 0.44, light: "#3f8fff", lightOpacity: 0.2 },
+    grid: { color: "#cfe9ff", opacity: 0.34, size: 40 },
     scrim: "4,18,42",
-    edge: { color: "#02132f", opacity: 0.5, inset: 24 },
+    edge: { color: "#02122e", opacity: 0.52, inset: 24 },
     grain: 0.05,
-    vignette: 0.36,
+    vignette: 0.38,
     caption: {
       font: MONO,
       weight: 800,
@@ -169,21 +171,22 @@ export const SKINS: Record<StyleId, Skin> = {
     id: "newsprint",
     lemo: "halftone-dossier",
     label: "Newsprint",
-    paper: { base: "#eee5d1", opacity: 0.24, fiber: 0.06 },
-    duotone: { shadow: "#2f2519", shadowOpacity: 0.13, light: "#fffdf4", lightOpacity: 0.1 },
-    plate: { color: "#a8261c", opacity: 0.07, dx: -4, dy: 5 },
-    halftone: { color: "#1d160d", opacity: 0.14, size: 3, gap: 7 },
+    paper: { base: "#efe4ca", opacity: 0.55, fiber: 0.15 },
+    duotone: { shadow: "#2a2014", shadowOpacity: 0.16, light: "#fff4dc", lightOpacity: 0.22 },
+    plate: { color: "#a8261c", opacity: 0.05, dx: -4, dy: 5 },
+    halftone: { color: "#1d160d", opacity: 0.13, size: 2.5, gap: 9 },
     scrim: "26,19,11",
-    edge: { color: "#1a130b", opacity: 0.45, inset: 22 },
+    lightCaption: true,
+    edge: { color: "#1a130b", opacity: 0.3, inset: 18 },
     grain: 0.13,
-    vignette: 0.3,
+    vignette: 0.24,
     caption: {
       font: SERIF,
       weight: 800,
-      color: "#fffaf0",
-      highlightA: "#9fe8de",
-      highlightM: "#ffcf8b",
-      shadow: "0 3px 0 rgba(36,28,18,0.75), 0 0 20px rgba(36,28,18,0.55)",
+      color: "#1c150d",
+      highlightA: "#0e6359",
+      highlightM: "#a8261c",
+      shadow: "0 0 2px rgba(255,250,240,0.9), 0 2px 0 rgba(255,250,240,0.5)",
     },
   },
 };

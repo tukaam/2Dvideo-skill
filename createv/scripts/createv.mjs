@@ -33,6 +33,16 @@ import crypto from "node:crypto";
 import { execSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { STYLES, DEFAULT_STYLE, resolveStyle, styleList } from "../styles.mjs";
+import {
+  DEFAULT_CAST,
+  parseLookDescription,
+  resolveCast,
+  buildCastConfigTs,
+  castHelp,
+  castPromptLine,
+  castSummary,
+  splitCombinedCast,
+} from "./cast.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const TEMPLATE_DIR = path.resolve(__dirname, "..", "template");
@@ -83,6 +93,8 @@ function usage() {
       "  --theme <name> --palette <key> --backdrop <key>   override the look for every shot",
       "  --list-styles          print the style presets and exit",
       "",
+      castHelp(),
+      "",
       "Styles:",
       styleList(),
     ].join("\n")
@@ -114,6 +126,99 @@ if (!style) {
 const fps = Number(argv.flags.fps) || 30;
 const width = Number(argv.flags.width) || 1080;
 const height = Number(argv.flags.height) || 1920;
+
+/* ------------------------------------------------- per-video cast resolution
+   Aryan and Meera are recurring roles, not frozen designs. Flags restyle them
+   for this video; re-running without cast flags reuses content/cast.json of the
+   existing project; otherwise the house defaults apply. */
+function castFromInputs(outDir) {
+  const flags = argv.flags;
+  const overrides = { aryan: {}, meera: {} };
+  const sources = { aryan: [], meera: [] };
+  const warnings = [];
+  let anyFlag = false;
+
+  const applyText = (who, text) => {
+    const raw = String(text || "").trim();
+    if (!raw) return;
+    anyFlag = true;
+    sources[who].push(raw);
+    if (raw.startsWith("{")) {
+      try {
+        const obj = JSON.parse(raw);
+        const part = who === "both" ? obj : obj[who] || obj;
+        if (part && typeof part === "object") {
+          Object.assign(overrides[who], part);
+          return;
+        }
+      } catch (e) {
+        warnings.push(`${who}: could not parse JSON (${e.message}) — parsed as text instead`);
+      }
+    }
+    const parsed = parseLookDescription(who, raw);
+    if (!parsed.matched) {
+      warnings.push(`${who}: recognised no look field in "${shorten(raw, 48)}" — see references/cast-bible.md for field names`);
+    }
+    Object.assign(overrides[who], parsed.look);
+  };
+
+  if (typeof flags["cast-aryan"] === "string") applyText("aryan", flags["cast-aryan"]);
+  if (typeof flags["cast-meera"] === "string") applyText("meera", flags["cast-meera"]);
+  if (typeof flags.cast === "string") {
+    anyFlag = true;
+    const split = splitCombinedCast(flags.cast);
+    split.aryan.forEach((chunk) => applyText("aryan", chunk));
+    split.meera.forEach((chunk) => applyText("meera", chunk));
+    split.unassigned.forEach((chunk) => {
+      applyText("aryan", chunk);
+      applyText("meera", chunk);
+    });
+  }
+  if (typeof flags["cast-file"] === "string") {
+    anyFlag = true;
+    const file = path.resolve(process.cwd(), flags["cast-file"]);
+    if (!fs.existsSync(file)) {
+      console.error(`--cast-file not found: ${file}`);
+      process.exit(1);
+    }
+    try {
+      const obj = JSON.parse(fs.readFileSync(file, "utf8"));
+      for (const who of ["aryan", "meera"]) {
+        const part = obj[who] || obj[who === "aryan" ? "host" : "cohost"];
+        if (typeof part === "string") applyText(who, part);
+        else if (part && typeof part === "object") {
+          Object.assign(overrides[who], part);
+          sources[who].push(`from ${flags["cast-file"]}`);
+        }
+      }
+    } catch (e) {
+      console.error(`--cast-file is not valid JSON: ${e.message}`);
+      process.exit(1);
+    }
+  }
+
+  const existing = path.join(outDir, "content", "cast.json");
+  if (!anyFlag && fs.existsSync(existing)) {
+    try {
+      const prev = JSON.parse(fs.readFileSync(existing, "utf8"));
+      if (prev && prev.cast) {
+        for (const who of ["aryan", "meera"]) if (prev.cast[who]) Object.assign(overrides[who], prev.cast[who]);
+        for (const who of ["aryan", "meera"]) {
+          if (Array.isArray(prev.sources && prev.sources[who])) sources[who].push(...prev.sources[who]);
+        }
+      }
+    } catch {}
+  }
+
+  const resolved = resolveCast(overrides);
+  warnings.push(...resolved.warnings);
+  const cast = resolved.cast;
+  /* Human-readable provenance: does this cast differ from the house look? */
+  const changed = ["aryan", "meera"].filter((who) =>
+    Object.keys(DEFAULT_CAST[who]).some((k) => DEFAULT_CAST[who][k] !== cast[who][k])
+  );
+  return { cast, sources, warnings, changed, overridden: anyFlag };
+}
 
 // ---------------------------------------------------------------- helpers
 function slugify(s) {
@@ -544,14 +649,14 @@ function drawingRateFor(anim, genreKey) {
  * every pass — world, depth, air, light, grade, staging, timing — is explicit and
  * can be reused by a still generator or read by a human.
  */
-function promptLayers({ beat, role, paletteKey, backdrop, cameraMove, focus, gestureA, gestureM, aryanExpression, meeraExpression, layers, timing, style }) {
+function promptLayers({ beat, role, paletteKey, backdrop, cameraMove, focus, gestureA, gestureM, aryanExpression, meeraExpression, layers, timing, style, cast }) {
   const castFree = focus === "none";
   const skin = style || STYLES[DEFAULT_STYLE];
   return [
     `L1 SUBJECT — ${beat} (beat: ${role}).`,
     castFree
-      ? `L2 CAST LOCK — none this beat: no characters in frame, no faces, no hands. The beat is carried by type and graphics, so the video gets a change of texture.`
-      : `L2 CAST LOCK — Aryan: young Indian anime guy (22), messy jet-black hair with soft brown highlights, thin round silver glasses, oversized sage-green utility jacket over a black crew-neck tee, warm white ceramic chai cup. Meera: young Indian anime girl (21), shoulder-length dark wavy hair with a pastel-yellow hairclip, expressive dark-brown eyes, cream-and-lavender cardigan over a white top.`,
+      ? `L2 CAST — none this beat: no characters in frame, no faces, no hands. The beat is carried by type and graphics, so the video gets a change of texture.`
+      : `L2 CAST — ${castPromptLine(cast || DEFAULT_CAST)}`,
     `L3 WORLD — ${backdrop} set in the ${paletteKey} palette, ${skin.sheet}.`,
     `L4 DEPTH — depth haze at ${layers.haze} behind the cast, parallax on a ${cameraMove} camera.`,
     `L5 ATMOSPHERE — ${layers.atmosphere} particles drifting through the air.`,
@@ -569,12 +674,54 @@ function promptLayers({ beat, role, paletteKey, backdrop, cameraMove, focus, ges
   ];
 }
 
-/** Swap the default anime art direction in a shot prompt for the chosen style. */
-function styledPrompt(prompt, style) {
+/** Swap the default anime art direction in a shot prompt for the chosen style,
+ *  and append this video's resolved cast looks so a still generator draws the
+ *  same two people as the renderer. */
+function styledPrompt(prompt, style, castDesc = "") {
   const base = prompt
     .replace(/\s*90s retro anime.*$/i, "")
     .replace(/[,\s]+$/, "");
-  return `${base}, ${style.sheet}, 9:16 vertical`;
+  const cast = castDesc ? `, cast: ${castDesc}` : "";
+  return `${base}${cast}, ${style.sheet}, 9:16 vertical`;
+}
+
+/** The prop noun for a cast look, for shot descriptions ("chai cup", "coffee mug", …). */
+function propWord(who, cast) {
+  const look = (cast && cast[who]) || DEFAULT_CAST[who];
+  const words = {
+    chai: "a chai cup",
+    coffee: "a coffee mug",
+    phone: "a phone",
+    book: "a book",
+  };
+  return { has: look.prop && look.prop !== "none", what: words[look.prop] || "" };
+}
+
+/** A human phrase for what Meera is holding in the beat descriptions. */
+function meeraHolding(cast) {
+  const { has, what } = propWord("meera", cast);
+  return has ? `holding ${what}` : "gesturing";
+}
+
+/** Rewrite the house-look wording inside the beat's base prompt to match this video's cast:
+ *  a restyled Aryan without a chai cup must not be described "with a chai cup". */
+function castAwarePrompt(prompt, role, cast) {
+  const a = propWord("aryan", cast);
+  const withA = a.has ? `with ${a.what}` : "hands on hips";
+  if (role === "pause") return `Aryan stepping in ${withA}, deadpan smirk, rooftop light, 90s retro anime, clean lineart, 9:16 vertical`;
+  if (role === "count") return `Aryan raising ${a.has ? a.what : "a finger"}, ${cast.aryan.glasses === "none" ? "eyes narrowing" : "glasses glinting"}, big countdown numbers, neon grid, 90s retro anime, clean lineart, 9:16 vertical`;
+  if (role === "loop") return `Chibi Aryan laughing ${withA}, Meera waving, loop arrow back to the hook, 90s retro anime, clean lineart, 9:16 vertical`;
+  if (role === "truth") return `Meera ${meeraHolding(cast)} next to a crossed-out myth turning into the truth, paper texture, 90s retro anime, clean lineart, 9:16 vertical`;
+  return prompt;
+}
+
+/** SFX wording that follows the prop in the hand ("cup clink" only when there is a cup). */
+function castAwareSfx(sfx, role, cast) {
+  const a = propWord("aryan", cast);
+  if (a.has) return sfx;
+  if (role === "loop") return sfx.replace(/chai clink,? ?/i, "");
+  if (role === "pause") return sfx.replace(/chai cup clink/i, "finger snap");
+  return sfx;
 }
 
 /** Fill {placeholders} in a beat line from the topic context. */
@@ -595,6 +742,7 @@ function buildScenes(topic, opts = {}) {
   /* One style per video: it narrows the palettes and backdrops the generator
      draws from, and its art direction replaces the default anime line. */
   const style = opts.style || STYLES[DEFAULT_STYLE];
+  const cast = opts.cast || DEFAULT_CAST;
   const paletteCycle = style.palettes && style.palettes.length ? style.palettes : PALETTE_CYCLE;
   const backdropCycle = style.backdrops && style.backdrops.length ? style.backdrops : BACKDROP_CYCLE;
 
@@ -712,6 +860,7 @@ function buildScenes(topic, opts = {}) {
       layers,
       timing,
       style,
+      cast,
     });
 
     const label =
@@ -732,9 +881,9 @@ function buildScenes(topic, opts = {}) {
       voHi: fitLine(ROLES_HI[role] || "स्मार्ट तरीका अपनाओ।", durationSeconds, 0.2),
       speaker: focus === "meera" ? "MEERA" : focus === "aryan" ? "ARYAN" : i % 2 === 0 ? "MEERA" : "ARYAN",
       captionColor: focus === "meera" ? "pastel-yellow" : "mint-cyan",
-      sfx: shot.sfx,
+      sfx: castAwareSfx(shot.sfx, role, cast),
       camera: shot.camera,
-      prompt: styledPrompt(shot.prompt, style),
+      prompt: styledPrompt(castAwarePrompt(shot.prompt, role, cast), style, castSummary(cast)),
       negativePrompt: `${NEGATIVE}, ${style.avoid}`,
       layerStack,
 
@@ -881,6 +1030,7 @@ function buildScriptMd(topic, scenes, meta = {}) {
 **Input topic:** ${topic}
 **Story shape (genre):** ${genre}
 **Visual style:** ${meta.styleLabel || "2D anime"}${meta.lemo ? ` (Lemo-Opuscar: ${meta.lemo})` : ""}
+**Cast (this video):** ${meta.castSummary || "(house looks)"}
 **Beat 1 (hook):** ${hookLine}
 **Contrast:** ${waste} → ${alt}
 
@@ -924,6 +1074,7 @@ ${(s.layerStack ?? []).map((l) => `  - ${l}`).join("\n") || "  - (none)"}
 
 **Story shape (genre):** ${meta.genre || scenes[0]?.genre || "explainer"}
 **Visual style:** ${meta.styleLabel || "2D anime"}${meta.lemo ? ` (Lemo-Opuscar: ${meta.lemo})` : ""}
+**Cast (this video):** ${meta.castSummary || "(house looks)"}
 **Look:** ${meta.lookSummary || "-"}
 
 ${blocks.join("\n---\n\n")}`;
@@ -1176,6 +1327,10 @@ function muxAudio(outDir, lang, wantDual) {
 const topic = topicRaw;
 const slug = argv.flags.slug || slugify(topic);
 const outDir = path.resolve(process.cwd(), argv.flags.out || path.join("out", slug));
+/* Resolve the cast before anything is written: the project dir may already hold
+   content/cast.json from an earlier run, which is reused when no cast flag is given. */
+const castInfo = castFromInputs(outDir);
+const cast = castInfo.cast;
 
 console.log(`\n=== /createv ===`);
 console.log(`topic : ${topic}`);
@@ -1200,6 +1355,7 @@ const scenes = buildScenes(topic, {
   seconds: Number(argv.flags.seconds) || 60,
   anim: argv.flags.anim || "smooth",
   style,
+  cast,
 });
 const meta = {
   topic,
@@ -1208,11 +1364,16 @@ const meta = {
   styleLabel: style.label,
   lemo: style.lemo,
   lookSummary: [...new Set(scenes.map((s) => `${s.palette}/${s.backdrop}`))].join(", "),
+  castSummary: castSummary(cast),
+  castPrompt: castPromptLine(cast),
 };
 
 console.log(`genre : ${meta.genre}`);
 console.log(`style : ${style.label} (${style.lemo})`);
 console.log(`look  : ${[...new Set(scenes.map((s) => `${s.palette}/${s.backdrop}`))].join(", ")}`);
+console.log(`cast  : ${castInfo.changed.length ? `${castInfo.changed.join(" + ")} customised` : "house looks (Aryan + Meera)"}`);
+console.log(`        ${meta.castSummary}`);
+for (const w of castInfo.warnings) console.log(`        ! ${w}`);
 
 // 3) write content files
 console.log(`[2/6] Writing content/`);
@@ -1221,6 +1382,21 @@ ensureDir(contentDir);
 fs.writeFileSync(rs(contentDir, "script.md"), buildScriptMd(topic, scenes, meta), "utf8");
 fs.writeFileSync(rs(contentDir, "scene-sheet.md"), buildSceneSheetMd(scenes, meta), "utf8");
 fs.writeFileSync(rs(contentDir, "timeline.json"), JSON.stringify(buildTimeline(scenes), null, 2), "utf8");
+fs.writeFileSync(
+  rs(contentDir, "cast.json"),
+  JSON.stringify(
+    {
+      _comment:
+        "Per-video cast looks. Edit any field and re-run createv without cast flags to apply, or pass --cast-aryan/--cast-meera/--cast-file. Field reference: references/cast-bible.md.",
+      topic,
+      sources: castInfo.sources,
+      cast,
+    },
+    null,
+    2
+  ),
+  "utf8"
+);
 fs.writeFileSync(
   rs(contentDir, "tasks.json"),
   JSON.stringify(
@@ -1250,10 +1426,11 @@ fs.writeFileSync(
   "utf8"
 );
 
-// 4) generate scenesConfig.ts
-console.log(`[3/6] Generating src/scenesConfig.ts`);
+// 4) generate scenesConfig.ts + castConfig.ts
+console.log(`[3/6] Generating src/scenesConfig.ts + src/castConfig.ts`);
 ensureDir(rs(outDir, "src"));
 fs.writeFileSync(rs(rs(outDir, "src"), "scenesConfig.ts"), buildScenesConfigTs(scenes, meta), "utf8");
+fs.writeFileSync(rs(rs(outDir, "src"), "castConfig.ts"), buildCastConfigTs(cast, topic), "utf8");
 
 // 5) ensure modules
 console.log(`[4/6] Checking dependencies…`);
@@ -1335,7 +1512,9 @@ console.log(`  • content/script.md`);
 console.log(`  • content/scene-sheet.md`);
 console.log(`  • content/timeline.json`);
 console.log(`  • content/audio_manifest.json`);
+console.log(`  • content/cast.json`);
 console.log(`  • src/scenesConfig.ts`);
+console.log(`  • src/castConfig.ts`);
 if (wantStill) console.log(`  • out/still.png`);
 if (wantRender) {
   console.log(`  • out/video.mp4 (${LANG_META[lang].label} audio · English subtitles)`);

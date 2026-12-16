@@ -2,12 +2,13 @@ import React from "react";
 import { ChaiActor, type ChaiActorProps } from "../src/components/ChaiActor";
 
 /**
- * HeroCharacter — the locked host of every video: ARYAN.
+ * HeroCharacter — the host entry point of every video: ARYAN.
  *
- * Project rule: every Remotion composition imports the main host from
- * `assets/HeroCharacter.tsx`. This file is the single source of truth for
- * that import; the actual locked design + motion lives in one component so
- * the character is identical in every genre, palette and backdrop.
+ * Every Remotion composition imports the main host from
+ * `assets/HeroCharacter.tsx`; this file stays the single source of truth for
+ * that import. The look itself is NOT locked here: it is resolved per video
+ * from `src/castConfig.ts` (generated from --cast-aryan / --cast / --cast-file)
+ * and defaults to the house design in `src/cast.ts`.
  */
 export type HeroCharacterProps = ChaiActorProps;
 

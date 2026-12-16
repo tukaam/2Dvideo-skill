@@ -45,6 +45,8 @@ Rules enforced by the code:
 
 - `isSmearFrame()` returns true for at most 2 frames. Held longer, it stops
   reading as speed and starts reading as a broken shape.
+- Two smears per shot at most: one on the acting move (`Smear`) and one on the
+  mid-shot camera cut-in (`Smear hit2` at `secondBeat(hit, duration)`).
 - The stretch is along the travel axis, with a matching squash across it, so the
   volume stays roughly constant.
 - The anchor is the *trailing* edge, so the face does not distort.
@@ -104,12 +106,25 @@ exciting beat is faster in every department at once.
 
 Everything around the cast moves too: `BeatGraphics.tsx` gives each role moving
 furniture (chevrons on a hook, a grinding cog on the cost, coins on a win, a
-"MYTH" stamp on the truth beat, a swinging arrow on the shift), and the camera
-punches in +4.5% on the hit with a 6-frame shake on top of its own push/pull.
+"MYTH" stamp on the truth beat, a swinging arrow on the shift).
+
+## Camera language
+
+The camera is part of the acting, not a backdrop:
+
+| Move | Where it comes from | What it does |
+|---|---|---|
+| **Beat hit** (global `hit`) | `BeatProvider` exposes the beat's hit frame to every layer | the camera punches in (+4.5%, scaled by `energy`) and shakes for 6 frames at the hit, on top of its own push/pull |
+| **Whip-in** | `WhipIn` in `Scene.tsx` | every cut opens on a 5–6 frame whip pan: ~22% travel, 16% scale-up, blur 7 px → 0, so the first frames smear into the new shot |
+| **Whip-out** | `WhipOut` in `Scene.tsx` | every shot except the last pans and blur-exits in its last 5–6 frames, cutting on a moving frame |
+| **Second beat (cut-in)** | `secondBeat(hit, duration)` in `motion/performance.ts` | shots longer than ~3 s get a mid-shot cut-in: the camera jumps +8.5% scale with a small sideways kick, a 1-frame smear (`Smear hit2`) covers the jump, then it settles — the shot changes angle without a new scene |
+| **Light sweep** | `LightSweep` in `Vfx.tsx` | a soft diagonal light band crosses the frame once per shot near the hit, giving the stage a moving light source |
+| **Shot size** | `CLOSE_ROLES` / `WIDE_ROLES` in `Scene.tsx` | `hook`, `win`, `pause`, `truth`, `count`, `loop` frame closer; `scale`, `ask`, `cost` pull wider — so consecutive shots alternate size |
+| **Handheld air** | camera transform in `Scene.tsx` | two low-frequency sines on every move, so nothing sits on an exact axis |
 
 ## Beats without the cast
 
-Three roles (`truth`, `proof`, `count`) are generated with `focus: "none"`. They
+Three roles (`truth`, `proof`, `count`; `CAST_FREE_ROLES` in `createv.mjs`) are generated with `focus: "none"`. They
 are not a stage with nobody on it: `src/components/KineticScene.tsx` composes
 them as motion design, so a chart or a countdown reads better than two people
 describing it — and the cast's return in the next shot feels like an entrance.
@@ -146,7 +161,7 @@ stuck-on ball rather than fabric.
 - Entrances animate 2–3 properties together (opacity + Y + scale), spring-driven.
 - Exits are faster than entrances and never overshoot.
 - Stagger is 3–4 frames for words, 4–5 for cards, 6 for big blocks.
-- Whip pan: 6 frames, ~22% travel, 7 px → 0 blur, cut hidden inside the blur.
+- Whip pan: 6 frames in (`WhipIn`) and 6 frames out (`WhipOut`, all shots but the last), ~22% travel, 7 px → 0 blur, the cut hidden inside the blur.
 
 ## The enhancement layer stack
 
@@ -154,20 +169,29 @@ Every shot is composited in this order. Each layer is frame-driven CSS — no im
 assets, no randomness at render time.
 
 ```
-backdrop → depth haze → story decor / VFX → cast
-→ foreground bokeh → atmosphere particles → bloom
+backdrop → style ground → depth haze → story decor / VFX → cast
+→ foreground bokeh → atmosphere particles → style finish → bloom
 → colour grade → vignette → halation → grain → captions
+→ style frame (fixed to the screen)
 ```
 
 | Layer | File | Effect |
 |---|---|---|
+| style ground | `components/StyleLayer.tsx` (`variant="ground"`) | paper stock, ink duotone, second plate, halftone — under the cast; `anime` draws none |
 | depth haze | `components/Layers.tsx` → `DepthHaze` | separates cast from world, thicker on city/space/transit |
 | atmosphere | `Atmosphere` | dust, petals, rain, embers |
 | foreground | `Foreground` | bokeh, dust, sparks *in front of* the cast |
+| style finish | `components/StyleLayer.tsx` (`variant="finish"`) | plate drift, light overprint, grain, vignette, ink edge — over the cast, moves with the camera |
 | bloom | `LightBloom` | breathing highlight bloom, stronger on win/hook beats |
 | grade | `ColorGrade` | warm / cool / neon / noir |
 | halation | `Halation` | warm highlight bleed |
 | grain | `components/Vfx.tsx` → `FilmGrain` | 5% |
+| style frame | `components/StyleLayer.tsx` (`variant="frame"`) | border, cartouche, crop marks, masthead, title block — outside whip and camera |
+
+In the print-stock styles (`lightCaption: true` — ink wash, ukiyo-e, riso, newsprint)
+the lens stack (bloom, grade, vignette glow, halation) is skipped and haze, sunbeams,
+light sweep, foreground and atmosphere are reduced, so the frame reads as printed
+paper. Captions then print in dark ink instead of white-on-scrim.
 
 The generator picks all of these per beat in `layersFor()` and prints them as
 `L4`–`L8` of the scene prompt, so a still generator can reproduce the same look.
@@ -178,7 +202,7 @@ Each beat's prompt is built as a stack rather than one run-on sentence:
 
 ```
 L1 SUBJECT   beat name + role
-L2 CAST LOCK exact Aryan / Meera description, verbatim
+L2 CAST      resolved Aryan / Meera descriptor for this video (or "none this beat")
 L3 WORLD     backdrop + palette + style
 L4 DEPTH     haze value + camera move
 L5 ATMOSPHERE particle kind
@@ -186,9 +210,15 @@ L6 FOREGROUND blurred foreground kind
 L7 LIGHT     bloom + halation numbers
 L8 GRADE     grade + vignette + grain
 L9 STAGING   who is framed + expressions + gestures
-L10 TIMING   drawing rate, anticipation/action/settle, hit point, impact, whip
-L11 NEGATIVE what to avoid
+L10 TIMING   drawing rate, anticipation/action/settle, hit point, impact, whip, cut-in
+L11 STYLE    the style preset's art direction
+L12 NEGATIVE style avoid-list merged with the guardrails
 ```
+
+The `L2 CAST` line is the look the video was given (`--cast-aryan`, `--cast-meera`,
+`--cast`, `--cast-file`); with no cast flags it is the house Aryan / Meera look. A
+cast-free beat (`focus: "none"`) prints `L2 CAST — none this beat: no characters in
+frame, no faces, no hands.` See `cast-bible.md`.
 
 ## Credits / where this came from
 
