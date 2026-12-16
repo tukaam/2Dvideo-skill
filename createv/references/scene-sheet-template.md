@@ -1,7 +1,7 @@
 # Scene-by-Scene 2D Anime Prompt Sheet — Template
 
 Fill one block per shot. **4 s per shot, 60 s minimum = 15 shots** (the 10 story
-beats plus 5 bridge beats), 90 s = 22 shots. Mirror Scene 01 framing in the final
+beats plus 5 bridge beats), 90 s = 23 shots (92 s). Mirror Scene 01 framing in the final
 shot for a seamless loop.
 
 ---

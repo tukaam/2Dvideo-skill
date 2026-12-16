@@ -1,7 +1,7 @@
 ---
 name: createv
-description: Slash-command style video factory. Use when the user runs `/createv "<topic or quote>"` or asks to turn any idea, quote, story, explainer, myth, listicle, comparison, promo or motivational script into a finished 2D anime-style vertical (9:16) short for YouTube Shorts / Instagram Reels / TikTok, with the recurring locked cast Aryan & Meera, in one of six visual style presets (`--style anime|inkwash|ukiyoe|riso|blueprint|newsprint`, mapped to the Lemo-Opuscar style library). Videos are 60 seconds or longer (15+ four-second shots, 1080x1920, 30fps), every shot is composited through a layered 2D enhancement stack (depth haze, atmosphere, bloom, colour grade, halation, grain) and animated with anime timing (anticipation, overshoot, settle, 1-frame smears, 2-frame impact frames, optional on-twos drawing rate). English subtitles on screen; the voiceover language is English by default and switches when the prompt names a language (e.g. "in Hindi"). Voiceovers are generated with Kitten TTS 2 Pico (KittenML/kitten-tts-2-pico). This skill orchestrates four skill families end-to-end — absolute (dhruvjainin) for phase-gated build + quality, content-skills (vyralcontent) for hooks + script, video-director (win4r) for treatment, timeline and scene-by-scene prompt sheet, and remotion-dev skills for the actual Remotion render. It produces script → layered scene prompt sheet → rendered MP4 and verifies the output by inspecting frames.
-version: 1.5.0
+description: Slash-command style video factory. Use when the user runs `/createv "<topic or quote>"` or asks to turn any idea, quote, story, explainer, myth, listicle, comparison, promo or motivational script into a finished 2D anime-style vertical (9:16) short for YouTube Shorts / Instagram Reels / TikTok, with the recurring locked cast Aryan & Meera, in one of six visual style presets (`--style anime|inkwash|ukiyoe|riso|blueprint|newsprint`, mapped to the Lemo-Opuscar style library). Videos are 60 seconds or longer (15+ four-second shots, 1080x1920, 30fps), every shot is composited through a layered 2D enhancement stack (depth haze, atmosphere, bloom, colour grade, halation, grain) and animated with anime timing (anticipation, overshoot, settle, 1-frame smears, 2-frame impact frames, optional on-twos drawing rate). English subtitles on screen; the voiceover language is English by default and switches when the prompt names a language (e.g. "in Hindi"). Voiceovers are generated with Kitten TTS 2 Pico (KittenML/kitten-tts-2-pico). This skill orchestrates four skill families end-to-end — absolute (dhruvjainin) for phase-gated build + quality, content-skills (vyralcontent) for hooks + script, video-director (win4r) for treatment, timeline and scene-by-scene prompt sheet, and remotion-dev skills for the actual Remotion render. It produces script → layered scene prompt sheet → rendered MP4 and verifies the output by inspecting frames. Ships with 14 named preset skills (`createv-anime`, `createv-inkwash`, `createv-ukiyoe`, `createv-riso`, `createv-blueprint`, `createv-newsprint`, `createv-explainer`, `createv-comparison`, `createv-listicle`, `createv-story`, `createv-myth`, `createv-promo`, `createv-motivation`, `createv-quote`) that each pin one look or one story shape.
+version: 1.6.0
 ---
 
 # /createv — Topic → 2D Anime Short (English subtitles · language-aware voiceover)
@@ -23,9 +23,76 @@ Examples:
 
 The skill is **not tied to one script shape**. It auto-detects a story genre from the prompt (or takes `--genre`) and fills that genre's 10-beat structure: `explainer`, `comparison`, `listicle`, `story`, `myth`, `promo`, `motivation`, `quote`.
 
-It is also **not tied to one look**. `--style` picks the treatment — paper, ink, palette family, backdrops, caption voice — from six presets: `anime` (default), `inkwash`, `ukiyoe`, `riso`, `blueprint`, `newsprint`. They channel styles from the installed **Lemo-Opuscar** style library (~100 film styles); see `references/style-library.md` for the map, the library path and how to add a preset for a look we do not ship. The cast bible below never changes with the style: Aryan and Meera stay recognizable in every treatment.
+It is also **not tied to one look**. `--style` picks the treatment — paper, ink, palette family, backdrops, caption voice — from six presets: `anime` (default), `inkwash`, `ukiyoe`, `riso`, `blueprint`, `newsprint`. They channel styles from the installed **Lemo-Opuscar** style library (~100 film styles); see `references/style-library.md` for the map, the library path and how to add a preset for a look we do not ship. The cast bible below never changes with the style: Aryan and Meera stay recognizable in every treatment. For a one-word entry point, load the matching **named skill** from the quick-start table (`createv-ukiyoe`, `createv-myth`, …) — it pins the look or story shape and routes back into this pipeline.
 
 If no topic is given, ask exactly one question: *"What topic or quote should the Short be about?"* Then proceed.
+
+---
+
+## Agent quick start (read this first)
+
+You do not need to read this whole file before making a video. Do these five steps in order, and come back to the phase detail below when a decision needs it.
+
+**1. Check the machine (once).**
+```bash
+node "$HOME/.agents/skills/createv/scripts/doctor.mjs"
+```
+`READY` means go. `NOT READY` lists each broken row together with its fix — apply it and run doctor again. `•` rows are optional upgrades (Kitten TTS voice engine, Lemo-Opuscar library).
+
+**2. Pick a named skill if the request matches one — otherwise stay here.** Every named skill is a thin preset: it loads this skill and pins only `--style` or `--genre`.
+
+| Creator asks for | Skill to load | Preset it pins |
+|---|---|---|
+| anime / cel look (default), any topic | `createv` or `createv-anime` | `--style anime` |
+| ink wash / sumi-e / calm, reflective line | `createv-inkwash` | `--style inkwash` |
+| ukiyo-e / woodblock / heritage and history | `createv-ukiyoe` | `--style ukiyoe` |
+| risograph / zine / loud poster look | `createv-riso` | `--style riso` |
+| blueprint / CAD / technical how-it-works | `createv-blueprint` | `--style blueprint` |
+| newsprint / dossier / expose | `createv-newsprint` | `--style newsprint` |
+| how something works | `createv-explainer` | `--genre explainer` |
+| A vs B | `createv-comparison` | `--genre comparison` |
+| "5 ways / 3 tips / mistakes" | `createv-listicle` | `--genre listicle` |
+| personal story / "how I …" | `createv-story` | `--genre story` |
+| bust a myth / "the truth about …" | `createv-myth` | `--genre myth` |
+| launch / offer / product promo | `createv-promo` | `--genre promo` |
+| discipline / mindset | `createv-motivation` | `--genre motivation` |
+| a quote to unpack | `createv-quote` | `--genre quote` |
+
+Each preset's full sheet is installed beside this skill as `~/.agents/skills/createv-*/SKILL.md` (in the repo: `subskills/createv-*/SKILL.md`).
+
+**3. Make the video — one command.**
+```bash
+node "$HOME/.agents/skills/createv/scripts/createv.mjs" "<TOPIC>" --render
+```
+It writes `./out/<slug>/` (content + Remotion project), builds the voiceover and music bed, renders 1080×1920 at 30 fps for 60 s minimum, and muxes `out/<slug>/out/video.mp4`. Common variations:
+
+| Want | Add |
+|---|---|
+| a different look | `--style anime\|inkwash\|ukiyoe\|riso\|blueprint\|newsprint` — aliases work (`sumi-e`, `woodblock`, `risograph`, `cad`, `newspaper`) |
+| a different story shape | `--genre explainer\|comparison\|listicle\|story\|myth\|promo\|motivation\|quote` |
+| Hindi voiceover (subtitles stay English) | `--lang hi`, or write "in Hindi" in the topic |
+| a longer cut | `--seconds 90` (23 shots, 92 s) |
+| keep both hosts in every shot | `--all-cast` |
+| TV-anime hold rate | `--anim twos` (or `--anim auto` to pick per genre) |
+| a quick look before the full render | `--still --frame 45` (one PNG) or `--render --frames 0-90` (first 3 s) |
+| a draft without voiceover / without npm install | `--no-audio` / `--no-install` |
+| a custom output folder | `--out ./out/my-cut` |
+
+**4. Verify by looking.** Open the rendered file's frames — hook (~1 s), an impact hit, the loop seam — plus `references/qa-checklist.md`: 60 s or longer, 1080×1920, 30 fps, English subtitles in every shot, locked cast, motion in every shot, non-silent audio with the right language tag. Rendering is not delivery; opened frames are.
+
+**5. Report honestly.** Say what you measured and what you did not check. Never call a render verified without opening it.
+
+### When something goes wrong
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| `Unknown --style "…"` | not a preset id, slug or alias | use one of the six ids above; `--list-styles` prints them |
+| `Cannot find module 'remotion'` / `npx` error | no `node_modules` above the output folder | run `npm install` in the project folder; if esbuild is blocked, `node node_modules/esbuild/install.js` |
+| audio missing / "silent" | no Python, no `kittenml`, no SAPI voice | run `node scripts/doctor.mjs`; run `scripts/install_voice.ps1` / `install_voice.sh`; the video still renders with a fallback track |
+| `ffmpeg` / `ffprobe` not found | not on PATH | install ffmpeg — doctor prints the command for your OS |
+| render fails with a temp-path error on Windows | Remotion temp stitching vs the system `%TEMP%` | point `$env:TEMP` and `$env:TMP` at a folder inside the project before rendering |
+| `--genre` typo | unknown genre | it logs a warning and auto-detects; pass one of the 8 names instead |
+| a style keeps reusing the same few palettes | the preset has a small palette family by design | force `--palette <key>` / `--backdrop <key>` only when you mean to break the preset |
 
 ---
 
@@ -115,7 +182,7 @@ Scene sheet must print each scene's `palette`, `backdrop`, gesture pair and came
 
 ### Phase 0 — Intake & spec (absolute gate)
 1. Parse the quoted input: pick the **genre** (`--genre` wins, otherwise auto-detect), then extract the hook subject and the contrast/lesson the video lands on. For a pure quote, keep the quote as the hook and explain its bite.
-2. Pick the **style** (`--style`, otherwise `anime`). If the prompt names a look ("ukiyo-e", "riso", "blueprint", "newspaper", "ink wash") or a Lemo-Opuscar style, map it with `references/style-library.md`; if the look is not one of the six presets, say so once, offer the nearest preset, and only add a new preset if the user wants it.
+2. Pick the **style** (`--style`, otherwise `anime`). If the user invoked a named preset (`/createv-ukiyoe`, `/createv-myth`, …) its pinned flags are already decided — do not second-guess them. If the prompt names a look ("ukiyo-e", "riso", "blueprint", "newspaper", "ink wash") or a Lemo-Opuscar style, map it with `references/style-library.md`; if the look is not one of the six presets, say so once, offer the nearest preset, and only add a new preset if the user wants it.
 3. Apply the **absolute** discipline: write a 5-line spec (`spec.md`) — one-sentence promise, target platform, duration (**60 s minimum**, 60–90 s typical), languages (voiceover EN by default, subtitles always EN), success criteria (renders, loops, captions legible, character motion visible, palettes/backgrounds change, audio present). Do not start building until the spec exists.
 
 ### Phase 1 — Hooks & script (content-skills gate)
@@ -183,7 +250,7 @@ The scaffold exists in `template/`. **Fastest path: run the scaffolder**:
 node scripts/createv.mjs "<TOPIC>" --out ./out/<slug> --render
 ```
 
-Flags: `--out <dir>` (default `./out/<slug>`), `--render` (render MP4), `--still` (render one PNG), `--seconds 60` (minimum length in seconds; 4 s shots, so 60 s = 15 shots and 90 s = 22), `--anim smooth|twos|threes|auto` (drawing rate for the cast), `--genre explainer|comparison|listicle|story|myth|promo|motivation|quote` (auto-detected when omitted), `--theme warm|cool|neon|calm|editorial` (palette family), `--palette <key>` (force one palette), `--backdrop studio|room|city|transit|rooftop|space|grid|paper` (force one backdrop), `--lang en|hi` (voiceover language; auto-detected from the prompt when omitted), `--tts auto|kitten|sapi` (voice engine), `--dual-audio` (also emit `video_dual_audio.mkv` with both EN + HI tracks), `--fps 30`, `--width 1080`, `--height 1920`, `--frames <n>` (limit render for a quick draft), `--slug <name>`. Without `--render`/`--still` it only writes the project + content files.
+Flags: `--out <dir>` (default `./out/<slug>`), `--style anime|inkwash|ukiyoe|riso|blueprint|newsprint` (visual style preset; Lemo-Opuscar slug or alias also accepted), `--render` (render MP4), `--still` + `--frame <n>` (render one PNG), `--frames <a-b>` (limit the render for a quick draft), `--seconds 60` (minimum length in seconds; 4 s shots, so 60 s = 15 shots and 90 s = 23 shots / 92 s), `--anim smooth|twos|threes|auto` (drawing rate for the cast; default `smooth` = on ones, `auto` picks per genre), `--genre explainer|comparison|listicle|story|myth|promo|motivation|quote` (auto-detected when omitted), `--theme warm|cool|neon|calm|editorial` (palette family), `--palette <key>` (force one palette), `--backdrop studio|room|city|transit|rooftop|space|grid|paper` (force one backdrop), `--lang en|hi` (voiceover language; auto-detected from the prompt when omitted), `--tts auto|kitten|sapi` (voice engine), `--dual-audio` (also emit `video_dual_audio.mkv` with both EN + HI tracks), `--all-cast` (no graphic-only beats), `--no-audio` (skip the voiceover build), `--no-install` (never run `npm install`), `--fps 30`, `--width 1080`, `--height 1920`, `--slug <name>`, `--list-styles` (print the presets and exit), `--help`. Without `--render`/`--still` it only writes the project + content files. Quick self-check for the generator: `node scripts/selftest.mjs`.
 
 If you hand-author instead, copy `template/` to `out/<slug>/`, overwrite `src/scenesConfig.ts` with captions from Phase 1/2, then:
 
@@ -220,7 +287,7 @@ Output a folder containing: `video.mp4`, `script.md`, `scene-sheet.md`, `timelin
 
 1. **Section 1 — Viral hooks & titles** (2 EN + 2 HI/Hinglish).
 2. **Section 2 — Voiceover script** in the video's language (English by default; Hindi/Hinglish when asked) with timestamps.
-3. **Section 3 — Scene-by-scene 2D anime prompt sheet** (15+ shots, each with an `L1`–`L11` layer stack).
+3. **Section 3 — Scene-by-scene 2D anime prompt sheet** (15+ shots, each with an `L1`–`L12` layer stack).
 4. **Section 4 — Shorts tags & hashtags** (EN + HI).
 5. **The rendered vertical MP4** at `out/<slug>/video.mp4` — 60 s or longer, English subtitles, voiceover in the requested language.
 6. **Optional dual-audio**: `out/<slug>/video_dual_audio.mkv` with both `eng` + `hin` tracks (`--dual-audio`).

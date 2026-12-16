@@ -3,10 +3,10 @@
 Run after the master render. Report only what you measured or opened.
 
 ## File & format
-- [ ] MP4 exists at `out/<slug>/video.mp4` and is non-empty (> 500 KB).
+- [ ] MP4 exists at `out/<slug>/out/video.mp4` and is non-empty (> 500 KB).
 - [ ] Resolution exactly **1080×1920**.
 - [ ] Frame rate **30 fps**.
-- [ ] Duration **≥ 60 s** (60 s = 15 shots; 90 s = 22 shots).
+- [ ] Duration **≥ 60 s** (60 s = 15 shots; `--seconds 90` = 23 shots / 92 s).
 - [ ] Codec **H.264 / yuv420p**.
 
 ## Layer stack & timing

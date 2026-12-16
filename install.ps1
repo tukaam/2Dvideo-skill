@@ -2,20 +2,22 @@ param(
   [switch]$SkipTTS
 )
 
-# Install the /createv skill into the global agent skills directory (Windows PowerShell)
+# Install the /createv skill and its named presets (/createv-ukiyoe, /createv-myth, …)
+# into the global agent skills directory (Windows PowerShell).
 # Also installs the Kitten TTS 2 Pico voice engine unless -SkipTTS is passed.
 $ErrorActionPreference = "Stop"
 
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $src  = Join-Path $here "createv"
-$dest = Join-Path $env:USERPROFILE ".agents\skills\createv"
+$skillsRoot = Join-Path $env:USERPROFILE ".agents\skills"
+$dest = Join-Path $skillsRoot "createv"
 
 if (-not (Test-Path $src)) {
   Write-Error "Could not find skill source at: $src"
   exit 1
 }
 
-New-Item -ItemType Directory -Path (Split-Path -Parent $dest) -Force | Out-Null
+New-Item -ItemType Directory -Path $skillsRoot -Force | Out-Null
 
 if (Test-Path $dest) {
   Write-Host "Removing existing skill at $dest"
@@ -23,11 +25,36 @@ if (Test-Path $dest) {
 }
 
 Copy-Item -Recurse -Force $src $dest
-$dest = Join-Path $env:USERPROFILE ".agents\skills\createv"
 Write-Host "Installed /createv -> $dest"
+
+# Named preset skills (thin SKILL.md files that pin one look or one story shape).
+$subSrc = Join-Path $here "subskills"
+$installedSubs = 0
+if (Test-Path $subSrc) {
+  $wanted = @()
+  foreach ($dir in Get-ChildItem -Directory $subSrc | Where-Object { $_.Name -like "createv-*" }) {
+    if (-not (Test-Path (Join-Path $dir.FullName "SKILL.md"))) { continue }
+    $target = Join-Path $skillsRoot $dir.Name
+    if (Test-Path $target) { Remove-Item -Recurse -Force $target }
+    Copy-Item -Recurse -Force $dir.FullName $target
+    $wanted += $dir.Name
+    $installedSubs++
+  }
+  # Remove stale presets from earlier installs.
+  foreach ($existing in Get-ChildItem -Directory $skillsRoot | Where-Object { $_.Name -like "createv-*" }) {
+    if ($wanted -notcontains $existing.Name) {
+      Remove-Item -Recurse -Force $existing.FullName
+    }
+  }
+  Write-Host ("Installed {0} named presets -> {1}\createv-*" -f $installedSubs, $skillsRoot)
+} else {
+  Write-Host "! subskills folder missing - only the main /createv skill was installed."
+}
 
 if ($SkipTTS) {
   Write-Host "Skipping voice engine (-SkipTTS). Voiceovers will use Windows SAPI."
+  Write-Host ""
+  Write-Host ("Check the install: node `"{0}\scripts\doctor.mjs`"" -f $dest)
   exit 0
 }
 
@@ -38,6 +65,7 @@ foreach ($candidate in @("python", "py")) {
 
 if (-not $py) {
   Write-Host "! Python not found - skipping Kitten TTS. Voiceovers will use Windows SAPI."
+  Write-Host ("Check the install: node `"{0}\scripts\doctor.mjs`"" -f $dest)
   exit 0
 }
 
@@ -49,4 +77,4 @@ if (Test-Path $voiceScript) {
   Write-Host "! Voice installer missing at $voiceScript"
 }
 
-Write-Host ("Verify SKILL.md: Get-Content '{0}\SKILL.md' -TotalCount 5" -f $dest)
+Write-Host ("Check the install: node `"{0}\scripts\doctor.mjs`"" -f $dest)

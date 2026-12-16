@@ -30,6 +30,25 @@ The print grounds (`ricepaper`, `washi`, `risoInk`, `draft`, `press`) live in
 `template/src/theme.ts` next to the mood palettes. They are paper and ink, not
 moods: the overlay only has to add tooth on top of a ground that already reads.
 
+## Named style skills
+
+Every preset also ships as its own skill, installed beside `createv` as
+`~/.agents/skills/createv-<id>/SKILL.md`:
+
+| Style | Skill | Example |
+|---|---|---|
+| `anime` | `createv-anime` | `/createv-anime "The myth of 10,000 hours"` |
+| `inkwash` | `createv-inkwash` | `/createv-inkwash "The quieter the mind, the clearer the move"` |
+| `ukiyoe` | `createv-ukiyoe` | `/createv-ukiyoe "The myth of 10,000 hours"` |
+| `riso` | `createv-riso` | `/createv-riso "5 habits that quietly kill your focus"` |
+| `blueprint` | `createv-blueprint` | `/createv-blueprint "How the metro moves 100 people in one train"` |
+| `newsprint` | `createv-newsprint` | `/createv-newsprint "Why your 8-hour study day is a lie"` |
+
+Each preset skill is thin: it tells the agent to load `createv`, follow its
+pipeline, and run `createv.mjs … --style <id>`. The files are generated from
+`tools/subskills.mjs` + this directory's `styles.mjs` by
+`tools/build-subskills.mjs` — never edit `subskills/` by hand.
+
 ## What a style changes
 
 **Generator half — `styles.mjs`**
@@ -116,6 +135,10 @@ Quick map for common asks:
    and extend the `StyleId` union. Ids must match `styles.mjs`.
 4. `template/src/scenesConfig.ts` — extend the `StyleId` union in the checked-in
    template config as well (the generator writes the same union for new projects).
+
+5. (Repo only) `tools/subskills.mjs` — add a `STYLE_SKILLS.<id>` entry, run
+   `node tools/build-subskills.mjs`, then `node createv/scripts/selftest.mjs`
+   (it scaffolds every preset from its documented command and checks the routing).
 
 Then: typecheck (`npx tsc --noEmit`), render a still at frame 100 and one at ~700,
 and check that (a) the world reads as the style, (b) the cast still looks like

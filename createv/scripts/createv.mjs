@@ -60,11 +60,45 @@ function parseArgs(argv) {
 
 const argv = parseArgs(process.argv.slice(2));
 const topicRaw = argv._.join(" ").trim();
-if (!topicRaw) {
-  console.error(
-    'Usage: node scripts/createv.mjs "<TOPIC>" [--out <dir>] [--render] [--still] [--frames <n>] [--seconds 60] [--genre <name>] [--anim smooth|twos|threes|auto] [--all-cast] [--style <id>]'
+
+function usage() {
+  console.log(
+    [
+      'Usage: node scripts/createv.mjs "<TOPIC>" [options]',
+      "",
+      "Core:",
+      "  --out <dir>            where the project is written (default ./out/<slug>)",
+      "  --style <id|slug>      visual style preset (see below)",
+      "  --seconds <n>          minimum length, 4 s shots (default 60 -> 15 shots)",
+      "  --genre <name>         explainer | comparison | listicle | story | myth | promo | motivation | quote",
+      "  --anim <mode>          smooth | twos | threes | auto  (drawing rate for the cast)",
+      "  --all-cast             keep Aryan and Meera in every shot (no graphic-only beats)",
+      "  --lang <en|hi>         voiceover language; subtitles are always English",
+      "  --tts <auto|kitten|sapi>  voice engine",
+      "  --dual-audio           add a second audio track (EN + HI) as video_dual_audio.mkv",
+      "  --render               render the full MP4 (60 s+); --frames 0-90 for a draft",
+      "  --still --frame <n>    render one look-proof frame to out/still.png",
+      "  --no-audio             scaffold without building the voiceover (fast, for drafts + tests)",
+      "  --no-install           never run npm install (CI, tests, or when node_modules already exists)",
+      "  --theme <name> --palette <key> --backdrop <key>   override the look for every shot",
+      "  --list-styles          print the style presets and exit",
+      "",
+      "Styles:",
+      styleList(),
+    ].join("\n")
   );
-  console.error("\nStyles:\n" + styleList());
+}
+
+if (argv.flags.help === true || argv.flags.h === true) {
+  usage();
+  process.exit(0);
+}
+if (argv.flags["list-styles"] === true) {
+  console.log(styleList());
+  process.exit(0);
+}
+if (!topicRaw) {
+  usage();
   process.exit(1);
 }
 
@@ -888,6 +922,7 @@ ${(s.layerStack ?? []).map((l) => `  - ${l}`).join("\n") || "  - (none)"}
   });
   return `# /createv — Scene-by-Scene 2D Prompt Sheet
 
+**Story shape (genre):** ${meta.genre || scenes[0]?.genre || "explainer"}
 **Visual style:** ${meta.styleLabel || "2D anime"}${meta.lemo ? ` (Lemo-Opuscar: ${meta.lemo})` : ""}
 **Look:** ${meta.lookSummary || "-"}
 
@@ -1222,8 +1257,11 @@ fs.writeFileSync(rs(rs(outDir, "src"), "scenesConfig.ts"), buildScenesConfigTs(s
 
 // 5) ensure modules
 console.log(`[4/6] Checking dependencies…`);
+const noInstall = argv.flags["no-install"] === true;
 const rootWithModules = findNodeModules(outDir);
-if (!rootWithModules) {
+if (noInstall) {
+  console.log(`      Skipping npm install (--no-install)`);
+} else if (!rootWithModules) {
   console.log(`      No node_modules found above output — running npm install.`);
   try {
     run("npm install --no-audit --no-fund", outDir);
@@ -1255,12 +1293,15 @@ const relSilent = posix(path.relative(moduleRoot, rs(outSub, "video_silent.mp4")
 // 5) build the audio track for the chosen language (English by default)
 const lang = detectLang(topic, argv.flags.lang);
 const wantDual = argv.flags["dual-audio"] === true;
-console.log(`\n[5/7] Building ${LANG_META[lang].label} audio track…`);
+const noAudio = argv.flags["no-audio"] === true;
 let audioOk = false;
-if (argv.flags.audio !== false) {
+if (!noAudio) {
+  console.log(`\n[5/7] Building ${LANG_META[lang].label} audio track…`);
   audioOk = buildAudio(outDir, lang);
   if (audioOk && wantDual) buildAudio(outDir, lang === "en" ? "hi" : "en");
   console.log(audioOk ? `      audio ready ✓ (${LANG_META[lang].label})` : `      audio skipped/failed — video will be silent`);
+} else {
+  console.log(`\n[5/7] Skipping audio (--no-audio)`);
 }
 
 if (wantStill) {
